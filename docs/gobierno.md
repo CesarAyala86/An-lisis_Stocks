@@ -6,13 +6,19 @@ Git conserva las versiones mediante commits. La rama `main` representa la línea
 
 Usamos versiones de desarrollo 0.x y la convención MAJOR.MINOR.PATCH para cambios incompatibles, funciones compatibles y correcciones respectivamente. Actualiza VERSION y CHANGELOG al preparar una publicación. Una etiqueta anotada `vX.Y.Z` identifica cada publicación aprobada. Las etiquetas publicadas se conservan.
 
+La interfaz de desarrollo publica únicamente un commit limpio que coincide con el código cargado al iniciar el servidor. La aprobación explícita crea la etiqueta, adelanta main por fast-forward y guarda un manifiesto con hashes del código. Si main divergió, integra primero los cambios mediante Git y vuelve a revisar el commit. Producción carga una copia verificada de la última publicación y utiliza una base independiente.
+
 ## Aprobación
 
 Una propuesta incluye alcance, motivo, alternativas, riesgos, pruebas y referencia al commit. Registra estado propuesta, en revisión, aprobada o rechazada. Solo César puede confirmar su aprobación. Registra su decisión y fecha reales en el archivo de aprobación. Una revisión pendiente queda pendiente hasta recibir esa confirmación. Registra una nueva decisión si cambia el alcance aprobado.
 
+Las aprobaciones de código, metodología y estudio son registros independientes. La aplicación solicita responsable, comentario y confirmación. La identidad se declara localmente. Protege el acceso al computador y respalda los manifiestos y las bases.
+
 ## Investigación
 
 Cada estudio tiene identificador estable y revisiones numeradas. Conserva fecha de corte, autor, hipótesis, fuentes, datos utilizados, metodología, parámetros, resultados, limitaciones y versión del código. Guarda cada revisión en un archivo nuevo. Vincula la versión de metodología y la revisión previa. Usa el validador antes de integrar. Las fuentes y datos deben permitir reproducir el cálculo cuando la licencia lo permita.
+
+En la aplicación, las metodologías se aprueban desde desarrollo y se sincronizan hacia producción. Exporta sus fichas aprobadas con `python3 scripts/exportar_metodologias.py` y registra los archivos resultantes en Git. Las evaluaciones finales requieren revisiones aprobadas de valoración, mercado y noticias.
 
 ## Decisiones
 

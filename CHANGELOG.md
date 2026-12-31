@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## En desarrollo — 0.3.0
+
+- Entornos separados de desarrollo y producción con publicaciones por commit aprobado.
+- Versiones de metodologías y estudios con aprobaciones independientes.
+- Cotizaciones con fuente y aprobación, correcciones auditables, dividendos y desdoblamientos.
+- Solicitudes idempotentes, migración SQLite y restauración verificada a un archivo nuevo.
+
 ## En desarrollo — 0.2.0
 
 - Versión visible en el encabezado, obtenida de VERSION.

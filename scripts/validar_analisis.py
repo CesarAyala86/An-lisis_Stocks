@@ -39,6 +39,15 @@ def validate(path, check_git=False):
         previous = f"rev-{revision - 1:03d}.json"
         if data.get("revision_anterior") != previous or not (path.parent / previous).is_file():
             errors.append("Falta la referencia o el archivo de la revisión anterior")
+        else:
+            try:
+                prior = json.loads((path.parent / previous).read_text(encoding="utf-8"))
+                if prior.get("id") != data.get("id") or prior.get("revision") != revision - 1:
+                    errors.append("La revisión anterior pertenece a otro estudio o tiene otra secuencia")
+            except (OSError, ValueError, AttributeError):
+                errors.append("La revisión anterior es inválida")
+    elif data.get("revision_anterior") is not None:
+        errors.append("La primera revisión no debe tener revisión anterior")
     if not isinstance(data.get("estado"), str) or data["estado"] not in STATES:
         errors.append("Estado inválido")
     if not isinstance(data.get("fuentes"), list) or not isinstance(data.get("parametros"), dict):
@@ -55,6 +64,16 @@ def validate(path, check_git=False):
                 date.fromisoformat(approval["fecha"])
             except ValueError:
                 errors.append("Fecha de aprobación inválida")
+            reference = Path(approval["referencia"])
+            target = (ROOT / reference).resolve()
+            approvals = (ROOT / "docs/aprobaciones").resolve()
+            if reference.is_absolute() or approvals not in target.parents or not target.is_file():
+                errors.append("La referencia debe apuntar a un registro de aprobación del repositorio")
+            else:
+                text = target.read_text(encoding="utf-8")
+                if not all(str(value) in text for value in
+                           (data.get("id"), data.get("codigo_commit"), approval["responsable"])):
+                    errors.append("El registro de aprobación debe identificar estudio, commit y responsable")
         commit = data.get("codigo_commit", "")
         if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
             errors.append("Una ficha aprobada requiere el hash completo del commit")

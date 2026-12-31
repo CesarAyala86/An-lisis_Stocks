@@ -4,8 +4,14 @@ let chapter = 'valoracion';
 let section = 'portfolio';
 const sections = {
   portfolio: 'Portafolio', research: 'Revisión de acciones',
-  optimization: 'Optimización futura', repository: 'Repositorio'
+  optimization: 'Optimización futura', repository: 'Repositorio', governance: 'Versiones'
 };
+let savedRequests = [];
+try { savedRequests = JSON.parse(sessionStorage.getItem('pending-requests') || '[]'); } catch (error) {}
+const pending = new Map(savedRequests);
+function rememberPending() {
+  try { sessionStorage.setItem('pending-requests', JSON.stringify([...pending])); } catch (error) {}
+}
 const money = value => value == null || value === '' ? '—' :
   Number(value).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
 const symbol = value => value.trim().toUpperCase();
@@ -15,9 +21,17 @@ const today = () => new Intl.DateTimeFormat('en-CA', {
   parts[part.type] = part.value; return parts;
 }, {});
 const date = today();
+function currentDay() {
+  const parts = today();
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
 document.querySelectorAll('input[type=date]').forEach(input => {
   input.value = `${date.year}-${date.month}-${date.day}`;
 });
+function resetForm(form) {
+  form.reset();
+  form.querySelectorAll('input[type=date]').forEach(input => { input.value = currentDay(); });
+}
 
 function node(tag, text) {
   const element = document.createElement(tag);
@@ -33,14 +47,24 @@ async function load() {
   render();
 }
 async function post(path, payload) {
+  const key = path + JSON.stringify(payload);
+  const requestId = pending.get(key) || crypto.randomUUID();
+  pending.set(key, requestId);
+  rememberPending();
   const response = await fetch(path, {
     method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-Local-Token': state.token},
+    headers: {'Content-Type': 'application/json', 'X-Local-Token': state.token, 'X-Request-ID': requestId},
     body: JSON.stringify(payload)
   });
   const result = await response.json();
-  if (!response.ok) throw Error(result.error || 'Error al guardar');
-  await load();
+  if (!response.ok) {
+    pending.delete(key);
+    rememberPending();
+    throw Error(result.error || 'Error al guardar');
+  }
+  pending.delete(key);
+  rememberPending();
+  try { await load(); } catch (error) { message('Guardado. Recarga la página para actualizar la vista.'); }
 }
 function switchSection(id) {
   section = id;
@@ -72,28 +96,44 @@ function tableRow(root, values) {
   root.append(row);
 }
 function renderPortfolio() {
+  $('performance').textContent = 'Resultado realizado ' + money(state.performance.realized) +
+    ' · Dividendos ' + money(state.performance.dividends);
   const prices = {};
-  state.studies.filter(study => study.chapter === 'mercado' && study.content.market_price)
-    .sort((a, b) => b.content.cutoff.localeCompare(a.content.cutoff) || b.revision - a.revision)
-    .forEach(study => { prices[study.ticker] ??= Number(study.content.market_price); });
+  state.quotes.forEach(quote => { prices[quote.ticker] ??= quote; });
   const values = state.positions.map(position => ({
     ...position,
-    market: prices[position.ticker],
+    market: prices[position.ticker]?.price,
     value: position.quantity != null && prices[position.ticker] != null
-      ? Number(position.quantity) * prices[position.ticker] : null
+      ? Number(position.quantity) * Number(prices[position.ticker].price) : null
   }));
   const complete = values.every(position => position.value != null);
   const total = values.reduce((sum, position) => sum + (position.value ?? 0), 0);
   $('positions').replaceChildren();
   values.forEach(position => tableRow($('positions'), [
     position.ticker, position.quantity == null ? '—' : Number(position.quantity).toPrecision(8),
-    money(position.cost), money(position.market), money(position.value),
+    money(position.cost), position.market ? money(position.market) + ' · ' + prices[position.ticker].date + ' · ' + prices[position.ticker].source +
+      (Date.parse(currentDay()) - Date.parse(prices[position.ticker].date) > 7 * 86400000 ? ' · Antiguo' : '') : '—', money(position.value),
     complete && total ? (100 * position.value / total).toFixed(2) + '%' : '—'
   ]));
   $('trades').replaceChildren();
-  [...state.trades].reverse().forEach(trade => tableRow($('trades'), [
-    trade.date, trade.ticker, trade.type, money(trade.amount), money(trade.price)
-  ]));
+  [...state.trades].reverse().forEach(trade => {
+    const row = document.createElement('tr');
+    [trade.date, trade.ticker, trade.type, trade.type === 'Desdoblamiento' ? trade.amount + '×' : money(trade.amount), money(trade.price)]
+      .forEach(value => row.append(node('td', value)));
+    const cell = document.createElement('td');
+    if (trade.void_date) cell.textContent = 'Anulado · ' + trade.void_reason;
+    else {
+      const button = node('button', 'Anular con motivo');
+      button.onclick = async () => {
+        const reason = prompt('Motivo de la corrección');
+        if (!reason || !confirm('¿Anular este movimiento conservando el histórico?')) return;
+        try { await post('/api/void', {id: trade.id, reason, confirmed: true}); message('Movimiento anulado.'); }
+        catch (error) { message(error.message); }
+      };
+      cell.append(button);
+    }
+    row.append(cell); $('trades').append(row);
+  });
 }
 function renderStudies() {
   if (!state) return;
@@ -120,9 +160,9 @@ function renderStudies() {
     article.append(node('h3', `${content.title} · ${study.series} · r${study.revision}`),
       node('p', `Corte ${content.cutoff} · Registrado ${study.created}`),
       node('p', content.notes),
-      node('p', `Metodología: ${content.method || '—'}\nFuentes: ${content.sources || '—'}\nCódigo: ${content.code_version || '—'}\nMercado: ${money(content.market_price)} · Objetivo: ${money(content.target_price)}\nReferencias: ${content.references.join(', ') || '—'}`));
+      node('p', `Metodología: ${methodLabel(content.method_id)}\nFuentes: ${content.sources || '—'}\nCódigo: ${content.code_version || '—'}\nMercado: ${money(content.market_price)} · Objetivo: ${money(content.target_price)}\nReferencias: ${content.references.join(', ') || '—'}`));
     if (study.reviewer) {
-      article.append(node('p', `Aprobada por ${study.reviewer} · ${study.approved_at} · ${study.approval_comment}`));
+      article.append(node('p', `${study.legacy_approval ? 'Aprobación histórica por' : 'Aprobada por'} ${study.reviewer} · ${study.approved_at} · ${study.approval_comment}`));
     } else {
       const button = node('button', 'Registrar aprobación');
       button.onclick = async () => {
@@ -140,12 +180,65 @@ function renderStudies() {
     history.append(article);
   });
 }
+function methodLabel(id) {
+  const method = state.methods.find(item => item.id === id);
+  return method ? method.name + ' · r' + method.revision : 'Sin metodología versionada';
+}
+async function confirmApproval(path) {
+  const reviewer = prompt('Nombre del responsable de aprobación');
+  if (!reviewer) return;
+  const comment = prompt('Descripción y motivo de aprobación');
+  if (!comment || !confirm('¿Confirmas esta aprobación explícitamente?')) return;
+  try { await post(path, {reviewer, comment, confirmed: true}); message('Aprobación registrada.'); }
+  catch (error) { message(error.message); }
+}
+function renderGovernance() {
+  const governance = state.governance;
+  const production = governance.mode === 'production';
+  const badge = $('release-status');
+  $('app-version').textContent = 'v' + state.version + (governance.approved ? '' : '-dev');
+  badge.textContent = (production ? 'Producción' : 'Desarrollo') + ' · ' +
+    (governance.approved ? 'Aprobada' : 'En construcción');
+  badge.className = 'version ' + (governance.approved ? 'approved' : 'draft');
+  $('code-status').textContent = badge.textContent + ' · Commit ' +
+    (governance.commit || 'sin identificar') + (governance.clean ? '' : ' · Reinicia después de confirmar los cambios');
+  $('publish').hidden = production || governance.approved;
+  $('publish').disabled = !governance.clean;
+  $('publish').onclick = () => confirmApproval('/api/publish');
+  $('release-list').replaceChildren(...governance.releases.map(release =>
+    node('p', `v${release.version} · ${release.commit.slice(0, 12)} · ${release.reviewer} · ${release.date} · ${release.comment}`)));
+  $('method-form').hidden = production;
+  const list = $('method-list');
+  list.replaceChildren();
+  const select = $('study-method');
+  const selected = select.value;
+  select.replaceChildren(new Option('Seleccionar metodología', ''));
+  state.methods.forEach(method => {
+    const article = document.createElement('article');
+    const status = node('span', method.reviewer ? 'Aprobada' : 'En construcción');
+    status.className = 'version ' + (method.reviewer ? 'approved' : 'draft');
+    article.append(node('h3', method.name + ' · r' + method.revision), status,
+      node('p', method.description), node('p', 'Código ' + method.code_commit),
+      node('p', method.reviewer ? 'Aprobada por ' + method.reviewer + ' · ' + method.approved_at + ' · ' + method.approval_comment : 'En construcción'));
+    if (!production && !method.reviewer) {
+      const button = node('button', 'Aprobar metodología');
+      button.onclick = () => confirmApproval('/api/method-approve/' + method.id);
+      article.append(button);
+    }
+    list.append(article);
+    if (method.reviewer || !production) select.append(new Option(methodLabel(method.id) + (method.reviewer ? ' · Aprobada' : ' · En construcción'), method.id));
+  });
+  if ([...select.options].some(option => option.value === selected)) select.value = selected;
+}
 function updateTicker() {
   const form = $('trade-form');
   const ticker = symbol(form.elements.ticker.value);
   $('company').value = state?.catalog[ticker] || '';
   form.elements.ticker.setCustomValidity(ticker && !state?.catalog[ticker] ? 'Ticker fuera del catálogo' : '');
   $('close-option').hidden = form.elements.type.value !== 'Venta';
+  const corporate = ['Dividendo', 'Desdoblamiento'].includes(form.elements.type.value);
+  form.elements.price.disabled = corporate;
+  if (corporate) form.elements.price.value = '';
 }
 function render() {
   $('catalog').replaceChildren();
@@ -156,12 +249,19 @@ function render() {
   });
   renderNavigation();
   renderPortfolio();
+  renderGovernance();
   renderStudies();
   updateTicker();
 }
 $('trade-form').elements.ticker.oninput = updateTicker;
 $('trade-form').elements.type.onchange = updateTicker;
 $('research-ticker').oninput = renderStudies;
+$('method-form').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  try { await post('/api/methods', Object.fromEntries(new FormData(form))); form.reset(); message('Metodología guardada.'); }
+  catch (error) { message(error.message); }
+};
 $('trade-form').onsubmit = async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -171,7 +271,7 @@ $('trade-form').onsubmit = async event => {
   data.price ||= null;
   try {
     await post('/api/trades', data);
-    form.reset(); updateTicker(); message('Movimiento guardado.');
+    resetForm(form); updateTicker(); message('Movimiento guardado.');
   } catch (error) { message(error.message); }
 };
 $('study-form').onsubmit = async event => {
@@ -183,7 +283,7 @@ $('study-form').onsubmit = async event => {
   data.references = [...$('references').selectedOptions].map(option => option.value);
   try {
     await post('/api/studies', data);
-    form.reset(); message('Nueva revisión guardada.');
+    resetForm(form); message('Nueva revisión guardada.');
   } catch (error) { message(error.message); }
 };
 $('import-form').onsubmit = async event => {
@@ -198,3 +298,18 @@ $('import-form').onsubmit = async event => {
   } catch (error) { message(error.message); }
 };
 load().catch(error => message(error.message));
+setInterval(async () => {
+  if (!state) return;
+  try {
+    const response = await fetch('/api/governance');
+    if (!response.ok) return;
+    const governance = await response.json();
+    if (JSON.stringify(governance) !== JSON.stringify(state.governance)) {
+      state.governance = governance;
+      renderGovernance();
+    }
+  } catch (error) {
+    $('release-status').textContent = 'Estado sin verificar';
+    $('release-status').className = 'version draft';
+  }
+}, 15000);

@@ -6,6 +6,8 @@ header p, .muted { color: #52667c; }
 header p { color: #c7d5e4; }
 .heading { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .version { font-size: 12px; font-weight: 500; color: #c7d5e4; border: 1px solid #52667c; border-radius: 12px; padding: 1px 8px; }
+.version.approved { color: #d5ffe4; background: #185a39; border-color: #68ad83; }
+.version.draft { color: #fff0b0; background: #694e12; border-color: #c9a64c; }
 nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
 body > nav { background: white; padding: 12px max(20px, calc((100vw - 1100px)/2)); }
 main { max-width: 1140px; margin: auto; padding: 20px; }

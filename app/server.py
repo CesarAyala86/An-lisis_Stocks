@@ -1,17 +1,19 @@
 """Servidor HTTP local. Ejecutar con python3 -m app.server desde desarrollo."""
 import argparse
+import hashlib
 import json
 import re
 import secrets
 import sqlite3
+import subprocess
 import tempfile
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import db, portfolio, research
+from . import db, portfolio, research, releases
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).parent / "static"
@@ -19,6 +21,66 @@ VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 CATALOG = json.loads((ROOT / "constituyentes.js").read_text(encoding="utf-8")
                      .removeprefix("const constituents = ").strip().removesuffix(";"))
 TOKEN = secrets.token_urlsafe(32)
+
+def local_today():
+    return datetime.now(timezone(timedelta(hours=-5))).date()
+
+def add_quote(connection, data, study_id):
+    source = str(data.get("quote_source") or "").strip()
+    if not source:
+        raise ValueError("Indica la fuente del precio de mercado")
+    price = portfolio.positive(data["market_price"], "Precio")
+    if date.fromisoformat(data["cutoff"]) > local_today():
+        raise ValueError("La fecha de cotización no puede ser futura")
+    connection.execute("INSERT INTO quotes VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       (str(uuid.uuid4()), data["ticker"], date.fromisoformat(data["cutoff"]).isoformat(),
+                        str(price), source, 0, study_id))
+
+
+def void_trade(connection, data):
+    identifier = str(data.get("id") or "")
+    reason = str(data.get("reason") or "").strip()
+    if not reason or data.get("confirmed") is not True:
+        raise ValueError("Confirma la corrección e indica el motivo")
+    if not connection.execute("SELECT 1 FROM trades WHERE id = ?", (identifier,)).fetchone():
+        raise ValueError("Movimiento inexistente")
+    connection.execute("INSERT INTO voids VALUES (?, ?, ?)", (identifier, db.timestamp(), reason))
+    portfolio.positions(db.trades(connection))
+    db.event(connection, "trade.voided", identifier)
+    return identifier
+
+
+class LocalServer(ThreadingHTTPServer):
+    def release_status(self):
+        if self.mode == "production":
+            manifest, _ = releases.verify(self.manifest)
+            published = [{key: item[key] for key in ("version", "commit", "reviewer", "date", "comment")}
+                         for item, _ in self.available_releases()]
+            return {"mode": self.mode, "approved": True, "clean": True,
+                    "commit": manifest["commit"], "releases": published}
+        result = releases.status(ROOT, self.release_dir, self.startup)
+        return {**result, "mode": self.mode}
+
+    def code_commit(self):
+        status = self.release_status()
+        if not status["clean"]:
+            raise ValueError("Confirma los cambios en Git y reinicia el aplicativo")
+        return status["commit"]
+
+    def sync_methods(self):
+        if self.mode != "production" or not self.governance.exists():
+            return
+        approved_commits = {manifest["commit"] for manifest, _ in self.available_releases()}
+        with db.connect(self.governance) as source, db.connect(self.database) as target:
+            for method in db.methods(source):
+                if method["reviewer"] and method["code_commit"] in approved_commits:
+                    target.execute("INSERT OR IGNORE INTO methods VALUES (?, ?, ?, ?, ?, ?)",
+                                   tuple(method[k] for k in ("id", "name", "revision", "description", "code_commit", "created")))
+                    target.execute("INSERT OR IGNORE INTO method_approvals VALUES (?, ?, ?, ?)",
+                                   tuple(method[k] for k in ("id", "reviewer", "approved_at", "approval_comment")))
+
+    def available_releases(self):
+        return [releases.verify(path) for path in self.release_dir.glob("*/manifest.json")]
 
 
 def ticker(value):
@@ -33,14 +95,18 @@ def add_trade(connection, data, legacy=False):
     if not legacy and symbol not in CATALOG:
         raise ValueError("Ticker fuera del catálogo local S&P 500")
     day = date.fromisoformat(data.get("date", "")).isoformat()
+    if date.fromisoformat(day) > local_today():
+        raise ValueError("La fecha del movimiento no puede ser futura")
     kind = data.get("type")
-    if kind not in ("Compra", "Venta"):
+    if kind not in ("Compra", "Venta", "Dividendo", "Desdoblamiento"):
         raise ValueError("Tipo de movimiento inválido")
     amount = data.get("amount")
     if amount is None and legacy:
         amount = portfolio.positive(data.get("qty"), "Cantidad") * portfolio.positive(data.get("price"), "Precio")
     amount = str(portfolio.positive(amount, "Importe"))
     price = str(portfolio.positive(data["price"], "Precio")) if data.get("price") is not None else None
+    if kind in ("Dividendo", "Desdoblamiento") and price is not None:
+        raise ValueError("Dividendos y desdoblamientos no admiten precio unitario")
     if legacy and data.get("qty") is not None:
         quantity = portfolio.positive(data["qty"], "Cantidad histórica")
         if price is None or abs(quantity * portfolio.positive(price, "Precio") - portfolio.positive(amount, "Importe")) > portfolio.Decimal("0.000001"):
@@ -109,6 +175,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed_host():
             return self.send(403, {"error": "Host inválido"})
+        if self.server.mode == "production":
+            try:
+                releases.verify(self.server.manifest)
+            except (ValueError, OSError, KeyError):
+                return self.send(503, {"error": "La publicación aprobada no supera la verificación"})
         path = urlparse(self.path).path
         files = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -116,13 +187,21 @@ class Handler(BaseHTTPRequestHandler):
         if path in files:
             name, content_type = files[path]
             return self.send(200, (STATIC / name).read_bytes(), content_type)
+        if path == "/api/governance":
+            return self.send(200, self.server.release_status())
         if path == "/api/state":
+            self.server.sync_methods()
             with db.connect(self.server.database) as connection:
                 trades = db.trades(connection)
                 positions = [portfolio.serialize(p) for p in portfolio.positions(trades)]
+                governance = self.server.release_status()
+                quotes = [dict(row) for row in connection.execute(
+                    "SELECT * FROM quotes WHERE verified = 1 ORDER BY date DESC, rowid DESC")]
                 return self.send(200, {"version": VERSION, "token": TOKEN, "catalog": CATALOG, "chapters": research.CHAPTERS,
-                                       "trades": trades, "positions": positions,
-                                       "studies": db.studies(connection)})
+                                       "trades": db.trade_history(connection), "positions": positions,
+                                       "performance": portfolio.performance(trades),
+                                       "studies": db.studies(connection), "methods": db.methods(connection),
+                                       "quotes": quotes, "governance": governance})
         if path == "/api/backup":
             with tempfile.TemporaryDirectory() as directory:
                 target = Path(directory) / "seguimiento.sqlite3"
@@ -136,6 +215,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed_host() or self.headers.get("X-Local-Token") != TOKEN:
             return self.send(403, {"error": "Solicitud no autorizada"})
         try:
+            if self.server.mode == "production":
+                releases.verify(self.server.manifest)
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 10_000_000:
                 raise ValueError("Tamaño de solicitud inválido")
@@ -143,33 +224,97 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError("Se esperaba un objeto JSON")
             path = urlparse(self.path).path
+            self.server.sync_methods()
+            governance = self.server.release_status()
+            if path == "/api/publish":
+                if self.server.mode != "development":
+                    raise ValueError("Solo desarrollo puede publicar código")
+                manifest = releases.publish(ROOT, self.server.release_dir, self.server.startup, data)
+                return self.send(200, {"ok": True, "version": manifest["version"]})
             with db.connect(self.server.database) as connection:
                 connection.execute("BEGIN IMMEDIATE")
+                request_id = self.headers.get("X-Request-ID", "")
+                if not re.fullmatch(r"[a-f0-9-]{36}", request_id):
+                    raise ValueError("Identificador de solicitud inválido")
+                import hashlib
+                fingerprint = hashlib.sha256((path + json.dumps(data, sort_keys=True)).encode()).hexdigest()
+                prior = connection.execute("SELECT * FROM requests WHERE id = ?", (request_id,)).fetchone()
+                if prior:
+                    if prior["fingerprint"] != fingerprint:
+                        raise ValueError("Identificador reutilizado con datos distintos")
+                    return self.send(200, json.loads(prior["response"]))
                 if path == "/api/trades":
                     identifier = add_trade(connection, data)
+                elif path == "/api/void":
+                    identifier = void_trade(connection, data)
                 elif path == "/api/studies":
                     data["ticker"] = ticker(data.get("ticker", ""))
-                    identifier = research.create(connection, data)
+                    if date.fromisoformat(data.get("cutoff", "")) > local_today():
+                        raise ValueError("La fecha de corte no puede ser futura")
+                    data["code_version"] = self.server.code_commit()
+                    identifier = research.create(connection, data, require_method=self.server.mode == "production")
+                    if data.get("chapter") == "mercado" and data.get("market_price"):
+                        add_quote(connection, data, identifier)
+                elif path == "/api/methods":
+                    if self.server.mode != "development" or not governance["clean"]:
+                        raise ValueError("Crea metodologías desde un commit limpio en desarrollo")
+                    identifier = research.create_method(connection, data, self.server.code_commit())
+                elif path.startswith("/api/method-approve/"):
+                    if self.server.mode != "development":
+                        raise ValueError("Aprueba metodologías desde desarrollo")
+                    identifier = path.rsplit("/", 1)[-1]
+                    method = connection.execute("SELECT code_commit FROM methods WHERE id = ?", (identifier,)).fetchone()
+                    if not method or method["code_commit"] not in {r["commit"] for r in governance["releases"]}:
+                        raise ValueError("El código de la metodología debe pertenecer a una publicación aprobada")
+                    research.approve_method(connection, identifier, data)
                 elif path.startswith("/api/approve/"):
                     identifier = path.rsplit("/", 1)[-1]
+                    row = connection.execute("SELECT content FROM studies WHERE id = ?", (identifier,)).fetchone()
+                    approved_commits = {r["commit"] for r in governance["releases"]}
+                    if not row or json.loads(row["content"]).get("code_version") not in approved_commits:
+                        raise ValueError("La revisión requiere código de una publicación aprobada")
                     research.approve(connection, identifier, data)
+                    connection.execute("UPDATE quotes SET verified = 1 WHERE study_id = ?", (identifier,))
                 elif path == "/api/import-trades":
                     identifier = import_legacy(connection, data)
                 else:
                     return self.send(404, {"error": "Ruta inexistente"})
-            return self.send(200, {"ok": True, "id": identifier})
-        except (ValueError, TypeError, KeyError, sqlite3.Error) as error:
+                response = {"ok": True, "id": identifier}
+                connection.execute("INSERT INTO requests VALUES (?, ?, ?)",
+                                   (request_id, fingerprint, json.dumps(response)))
+            return self.send(200, response)
+        except (ValueError, TypeError, KeyError, sqlite3.Error, OSError, subprocess.SubprocessError) as error:
             return self.send(400, {"error": str(error)})
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--database", type=Path, default=ROOT / "datos/privados/seguimiento.sqlite3")
+    parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--mode", choices=("development", "production"), default="development")
+    parser.add_argument("--release-manifest", type=Path)
+    parser.add_argument("--governance", type=Path)
+    parser.add_argument("--database", type=Path)
     args = parser.parse_args()
+    startup = releases.source_state(ROOT) if args.mode == "development" else None
+    release_dir = ROOT / "datos/privados/releases"
+    if args.mode == "production":
+        if not args.release_manifest or not args.governance or not args.database:
+            parser.error("Producción requiere una publicación aprobada y bases explícitas")
+        manifest, snapshot = releases.verify(args.release_manifest)
+        if snapshot.resolve() != ROOT:
+            parser.error("El código no corresponde a la publicación aprobada")
+        startup = {"commit": manifest["commit"], "clean": True}
+        release_dir = args.release_manifest.resolve().parent.parent
+    if args.database is None:
+        args.database = ROOT / "datos/privados/seguimiento.sqlite3"
     db.initialize(args.database)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    server = LocalServer(("127.0.0.1", args.port), Handler)
     server.database = args.database
+    server.mode = args.mode
+    server.startup = startup
+    server.release_dir = release_dir
+    server.manifest = args.release_manifest
+    server.governance = args.governance
     print(f"Abre http://127.0.0.1:{server.server_port} en tu navegador. Ctrl+C para salir.", flush=True)
     try:
         server.serve_forever()
