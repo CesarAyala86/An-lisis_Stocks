@@ -15,6 +15,7 @@ from . import db, portfolio, research
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).parent / "static"
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 CATALOG = json.loads((ROOT / "constituyentes.js").read_text(encoding="utf-8")
                      .removeprefix("const constituents = ").strip().removesuffix(";"))
 TOKEN = secrets.token_urlsafe(32)
@@ -86,7 +87,7 @@ def import_legacy(connection, data):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SeguimientoLocal/0.2"
+    server_version = "SeguimientoLocal/" + VERSION
 
     def send(self, status, body, content_type="application/json; charset=utf-8", extra=None):
         if not isinstance(body, bytes):
@@ -119,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
             with db.connect(self.server.database) as connection:
                 trades = db.trades(connection)
                 positions = [portfolio.serialize(p) for p in portfolio.positions(trades)]
-                return self.send(200, {"token": TOKEN, "catalog": CATALOG, "chapters": research.CHAPTERS,
+                return self.send(200, {"version": VERSION, "token": TOKEN, "catalog": CATALOG, "chapters": research.CHAPTERS,
                                        "trades": trades, "positions": positions,
                                        "studies": db.studies(connection)})
         if path == "/api/backup":

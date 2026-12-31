@@ -2,6 +2,9 @@
 
 ## En desarrollo — 0.2.0
 
+- Versión visible en el encabezado, obtenida de VERSION.
+- Revisión técnica documentada en docs/revisiones/2026-12-31.md.
+
 - Aplicación web local modular con SQLite y respaldo descargable.
 - Historial de movimientos y revisiones por acción y capítulo.
 - Importación del respaldo JSON del prototipo y aprobaciones explícitas.

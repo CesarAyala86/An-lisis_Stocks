@@ -29,6 +29,7 @@ async function load() {
   const response = await fetch('/api/state');
   if (!response.ok) throw Error('No se pudo cargar el repositorio');
   state = await response.json();
+  $('app-version').textContent = 'v' + state.version;
   render();
 }
 async function post(path, payload) {
