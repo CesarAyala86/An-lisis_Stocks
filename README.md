@@ -20,9 +20,9 @@ Aplicación local y laboratorio de investigación financiera en USD. La aplicaci
 
 Abre `seguimiento.html` en el navegador. En Repositorio, vincula el JSON local o descárgalo como respaldo. Conserva copias separadas de los datos privados.
 
-Para inspeccionar versiones usa `git log --oneline --decorate`, `git status` y `git show`. Instala Git para macOS o las herramientas de línea de comandos de Xcode si el sistema informa que Git no está disponible.
+Para inspeccionar versiones usa `git log --oneline --decorate`, `git status` y `git show`. Git de Apple está operativo con Command Line Tools.
 
-Para validar las fichas de análisis ejecuta `perl scripts/validar_analisis.pl`.
+Para validar fichas de análisis y diferencias ejecuta `sh scripts/verificar.sh`. Requiere Python 3 y Git. Los registros de aprobación están en `docs/aprobaciones/`.
 
 ## Estado inicial
 

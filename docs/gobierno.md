@@ -26,6 +26,8 @@ Los movimientos personales y respaldos se guardan fuera de Git. Los JSON vincula
 
 Antes de integrar, verifica sintaxis, cálculos, compatibilidad con históricos y recuperación de datos. Documenta pruebas realizadas y limitaciones. Las revisiones de investigación incluyen comprobación de unidades, fechas, sesgos y sensibilidad. Guarda el identificador del commit usado para cada resultado.
 
+Ejecuta `sh scripts/verificar.sh` antes de integrar. El validador comprueba estructura, fechas, revisiones anteriores y referencias de commits para fichas aprobadas. La aprobación requiere una decisión explícita registrada en `docs/aprobaciones/`. La validación comprueba la presencia de los campos y no autentica al responsable.
+
 ## Referencias
 
 - Git — https://git-scm.com/book/en/v2
