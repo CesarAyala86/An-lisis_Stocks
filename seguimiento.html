@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento a Acciones</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#17263a;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:#142b45;color:white;padding:26px max(24px,calc((100vw - 1150px)/2))}h1,h2,h3,p{margin:0 0 12px}header p{color:#b9cada;margin:0}nav{display:flex;gap:6px;flex-wrap:wrap;padding:12px max(20px,calc((100vw - 1150px)/2));background:white;border-bottom:1px solid #dce2e9}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #cbd5e1;border-radius:7px;background:white;color:#20354d;padding:8px 14px}button:hover{background:#eaf1fa}button.active,button.primary{background:#176b69;color:white;border-color:#176b69}main{max-width:1190px;margin:auto;padding:24px 20px 60px}.card{background:white;border:1px solid #dce2e9;border-radius:12px;padding:20px;margin-bottom:18px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:18px}.metric{background:white;border:1px solid #dce2e9;border-radius:10px;padding:16px}.metric strong{display:block;font-size:24px;color:#176b69}.muted,small{color:#53657b}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}label{display:flex;flex-direction:column;gap:4px;font-weight:600}input,select,textarea{width:100%;border:1px solid #bdc9d7;border-radius:6px;padding:9px;background:white;color:#17263a}textarea{min-height:100px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:10px;border-bottom:1px solid #e2e8f0}th{color:#53657b;font-size:13px}article{border-top:1px solid #dce2e9;padding:15px 0;overflow-wrap:anywhere}article p{white-space:pre-wrap}a{color:#176b69}.danger{color:#a02b30}#status{padding:10px 20px;color:#456078;font-size:13px} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>Seguimiento a Acciones</h1><p>Portafolio en USD · Repositorio de investigación</p></header>
+<nav id="tabs" aria-label="Secciones"></nav>
+<div id="status" role="status"></div>
+<main>
+<div id="filterBar" hidden class="card"><label>Filtrar historial por ticker<select id="filter"><option value="">Todos</option></select></label></div>
+<section id="portfolio">
+<div class="metrics" id="metrics"></div>
+<div class="card"><h2>Registrar movimiento</h2><form id="tradeForm"><div class="fields">
+<label>Ticker<input name="ticker" id="tradeTicker" list="tickers" required placeholder="AAPL" maxlength="20" autocomplete="off"></label>
+<label>Empresa<input name="company" id="company" readonly placeholder="Se identifica al escribir el ticker"></label>
+<label>Tipo<select name="type"><option>Compra</option><option>Venta</option></select></label>
+<label>Fecha<input name="date" type="date" required></label>
+<label>Importe USD<input name="amount" type="number" min="0.000001" step="any" required></label>
+<label>Precio unitario USD (opcional)<input name="price" type="number" min="0.000001" step="any"></label>
+<label id="closeLabel" hidden><span>Cerrar posición completa</span><input name="close" type="checkbox"></label>
+</div><p class="muted">Sin precio unitario se conserva el importe invertido. Para ventas parciales se necesitan los precios de ejecución. En una venta total indica el importe recibido y marca cerrar posición.</p><div class="actions"><button class="primary">Guardar movimiento</button></div></form></div>
+<div class="card"><h2>Posiciones</h2><p class="muted">El precio de mercado se registra manualmente en Análisis.</p><div class="scroll"><table><thead><tr><th>Ticker</th><th>Cantidad</th><th>Coste medio</th><th>Precio mercado</th><th>Valor USD</th><th>Peso</th></tr></thead><tbody id="positions"></tbody></table></div></div>
+<div class="card"><h2>Historial de movimientos</h2><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe USD</th><th>Precio unitario</th></tr></thead><tbody id="trades"></tbody></table></div></div>
+</section>
+<section id="analysis" hidden><div class="card"><h2>Análisis por acción</h2><form id="analysisForm"><div class="fields">
+<label>Ticker<input name="ticker" list="tickers" required></label><label>Fecha<input type="date" name="date" required></label>
+<label>Precio mercado USD<input name="market" type="number" step="any" min="0.000001"></label>
+<label>Valor razonable USD<input name="target" type="number" step="any" min="0.000001"></label>
+<label>Metodología<input name="method" placeholder="DCF, múltiplos…" required></label></div>
+<label>Supuestos y resultados<textarea name="notes" required></textarea></label>
+<div class="actions"><button class="primary">Guardar análisis</button></div></form></div>
+<div class="card"><h2>Historial de análisis</h2><div id="analysisList"></div></div></section>
+<section id="news" hidden><div class="card"><h2>Noticias</h2><form id="newsForm"><div class="fields">
+<label>Ticker<input name="ticker" list="tickers" required></label><label>Fecha de publicación<input name="date" type="date" required></label>
+<label>Fuente<input name="source" required></label><label>Enlace<input name="url" type="url" required placeholder="https://"></label></div>
+<label>Titular<input name="title" required></label><label>Resumen e impacto<textarea name="notes" required></textarea></label>
+<div class="actions"><button class="primary">Guardar noticia</button></div></form></div>
+<div class="card"><h2>Repositorio de noticias</h2><div id="newsList"></div></div></section>
+<section id="decision" hidden><div class="card"><h2>Evaluación final</h2><form id="decisionForm"><div class="fields">
+<label>Ticker<input name="ticker" list="tickers" required></label><label>Fecha<input name="date" type="date" required></label>
+<label>Valor razonable USD<input name="target" type="number" step="any" min="0.000001"></label>
+<label>Conclusión<select name="view"><option>Sin definir</option><option>Infravalorada</option><option>Valor razonable</option><option>Sobrevalorada</option></select></label></div>
+<label>Tesis, riesgos y catalizadores<textarea name="notes" required></textarea></label>
+<div class="actions"><button class="primary">Guardar evaluación</button></div></form></div>
+<div class="card"><h2>Evaluaciones históricas</h2><div id="decisionList"></div></div></section>
+<section id="storage" hidden><div class="card"><h2>Repositorio y respaldo</h2><p>Los datos se conservan en este navegador. Exporta un JSON para mantener una copia independiente en tu computador.</p>
+<div class="actions"><button class="primary" id="connect">Vincular archivo local</button><button id="openLocal">Abrir repositorio existente</button><button id="resume" hidden>Reconectar archivo anterior</button><button id="export">Descargar repositorio JSON</button><button id="import">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<p id="fileInfo" class="muted"></p></div><div class="card"><h2>Catálogo de empresas</h2><p>Referencia inicial del S&P 500, tomada de <a href="https://github.com/datasets/s-and-p-500-companies" target="_blank" rel="noopener">Datasets</a>, que utiliza la lista de Wikipedia. Copia local del 31 de diciembre de 2026. El catálogo requiere actualización cuando cambia el índice.</p></div><div class="card"><h2>Alcance actual</h2><p>Registro manual de movimientos, análisis, noticias y evaluaciones. Los precios y las noticias todavía no se descargan automáticamente. La optimización del portafolio queda para una etapa posterior.</p></div></section>
+</main><datalist id="tickers"></datalist>
+<script src="constituyentes.js"></script>
+<script>
+const key='seguimiento-acciones-v1';
+const empty=()=>({version:1,trades:[],analyses:[],news:[],decisions:[]});
+let db=empty();
+let localFile=null;
+let pendingWrite=Promise.resolve();
+const $=id=>document.getElementById(id);
+function status(message){$('status').textContent=message}
+try{const saved=localStorage.getItem(key);if(saved) db=JSON.parse(saved)}catch(error){status('No se pudo leer el almacenamiento del navegador. Importa un respaldo si existe.')}
+function save(){try{localStorage.setItem(key,JSON.stringify(db));status('Datos guardados en este navegador.')}catch(error){status('No se pudo guardar en el navegador. Descarga el repositorio JSON ahora.')}if(localFile)writeLocal();render()}
+function writeLocal(){
+  const snapshot=JSON.stringify(db,null,2);
+  const handle=localFile;
+  pendingWrite=pendingWrite.then(async()=>{
+    const stream=await handle.createWritable();
+    await stream.write(snapshot);
+    await stream.close();
+    const saved=await (await handle.getFile()).text();
+    if(saved!==snapshot)throw Error('Verificación fallida');
+    $('fileInfo').textContent='Archivo local guardado y verificado: '+handle.name;
+    status('Repositorio guardado y verificado en el archivo local.');
+  }).catch(()=>{
+    status('No se pudo verificar el archivo local. Descarga un respaldo o vuelve a vincularlo.');
+    if(localFile===handle)localFile=null;
+    $('fileInfo').textContent='Guardado local pendiente de reconexión.';
+  });
+}
+function handleStore(mode,value){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('seguimiento-acciones-files',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('files');
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const database=request.result;
+      const transaction=database.transaction('files',mode==='get'?'readonly':'readwrite');
+      const store=transaction.objectStore('files');
+      const operation=mode==='get'?store.get('current'):store.put(value,'current');
+      transaction.oncomplete=()=>{database.close();resolve(operation.result)};
+      transaction.onerror=()=>{database.close();reject(transaction.error)};
+    };
+  })
+}
+async function attach(handle){
+  const file=await handle.getFile();
+  if(file.size){
+    const data=JSON.parse(await file.text());
+    if(!isRepository(data))throw Error('Archivo inválido');
+    if(JSON.stringify(data)!==JSON.stringify(db)&&!confirm('¿Cargar el contenido del archivo local? Se reemplazará la copia del navegador.'))return;
+    db=data;
+    localStorage.setItem(key,JSON.stringify(db));
+    render();
+  }else if(!confirm('¿Guardar el repositorio actual en este archivo vacío?'))return;
+  localFile=handle;
+  try{await handleStore('put',handle)}catch(error){status('El navegador no puede recordar el archivo. Reconéctalo al abrir la aplicación.')}
+  writeLocal();
+}
+$('connect').onclick=async()=>{
+  if(!window.showSaveFilePicker){status('Usa Descargar repositorio JSON e Importar JSON en este navegador.');return}
+  try{
+    const handle=await window.showSaveFilePicker({suggestedName:'repositorio-acciones.json',types:[{description:'Repositorio JSON',accept:{'application/json':['.json']}}]});
+    await attach(handle)
+  }catch(error){if(error.name!=='AbortError')status('No se pudo vincular el archivo.')}
+};
+$('openLocal').onclick=async()=>{
+  if(!window.showOpenFilePicker){$('file').click();return}
+  try{
+    const [handle]=await window.showOpenFilePicker({types:[{description:'Repositorio JSON',accept:{'application/json':['.json']}}]});
+    if(await handle.requestPermission({mode:'readwrite'})!=='granted'){status('Se requiere permiso para escribir el archivo.');return}
+    await attach(handle)
+  }catch(error){if(error.name!=='AbortError')status('No se pudo abrir el repositorio.')}
+};
+let rememberedHandle=null;
+handleStore('get').then(handle=>{
+  rememberedHandle=handle;
+  if(handle){$('resume').hidden=false;status('Reconecta el archivo local anterior desde Repositorio antes de registrar cambios.')}
+}).catch(()=>{});
+$('resume').onclick=async()=>{
+  try{
+    if(await rememberedHandle.requestPermission({mode:'readwrite'})!=='granted'){status('No se concedió acceso al archivo.');return}
+    await attach(rememberedHandle);
+    if(localFile)$('resume').hidden=true
+  }catch(error){status('No se pudo reconectar el archivo.')}
+};
+const names=[['portfolio','Portafolio'],['analysis','Análisis'],['news','Noticias'],['decision','Evaluación final'],['storage','Repositorio']];
+for(const [id,label] of names){const b=document.createElement('button');b.textContent=label;b.dataset.tab=id;b.onclick=()=>tab(id);$('tabs').append(b)}
+function tab(id){for(const [section] of names){$(section).hidden=section!==id} $('filterBar').hidden=!['analysis','news','decision'].includes(id);for(const b of $('tabs').children)b.classList.toggle('active',b.dataset.tab===id)}
+$('filter').onchange=render;
+function today(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).reduce((a,p)=>(a[p.type]=p.value,a),{})}
+const dateParts=today();const currentDate=`${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+for(const input of document.querySelectorAll('input[type=date]'))input.value=currentDate;
+const usd=n=>n==null?'—':n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+const num=n=>n.toLocaleString('en-US',{maximumFractionDigits:8});
+function element(tag,content){const e=document.createElement(tag);e.textContent=content;return e}
+function tickerOf(value){return value.trim().toUpperCase()}
+function form(id,collection){$(id).onsubmit=e=>{
+  e.preventDefault();
+  const f=e.currentTarget;
+  const record=Object.fromEntries(new FormData(f));
+  record.ticker=tickerOf(record.ticker);
+  if(!/^[A-Z0-9.^=\/-]{1,20}$/.test(record.ticker)){status('Ticker inválido.');return}
+  for(const field of ['amount','qty','price','fee','market','target'])if(field in record)record[field]=record[field]===''?null:Number(record[field]);
+  record.id=crypto.randomUUID();
+  if(collection==='news'&&!/^https?:\/\//i.test(record.url)){status('El enlace debe usar HTTP o HTTPS.');return}
+  if(collection==='trades'){
+    if(!Object.hasOwn(constituents,record.ticker)){status('Ticker fuera del catálogo S&P 500.');return}
+    record.company=constituents[record.ticker];
+    record.close=record.type==='Venta'&&f.elements.close.checked;
+    record.qty=record.price?record.amount/record.price:null;
+    record.fee=0;
+    if(!validTrades([...db.trades,record])){status('Venta incompatible con la posición. Para ventas parciales registra los precios unitarios de las compras y de la venta.');return}
+  }
+  db[collection].push(record);f.reset();f.elements.date.value=currentDate;updateTicker();save()
+}}
+function ordered(trades){return [...trades].sort((a,b)=>a.date.localeCompare(b.date))}
+function calculate(trades){
+  const result={};
+  for(const t of ordered(trades)){
+    const p=result[t.ticker]??={ticker:t.ticker,qty:0,cost:0};
+    const quantity=t.qty??(t.price?t.amount/t.price:null);
+    const amount=t.amount??t.qty*t.price;
+    if(t.type==='Compra'){
+      p.cost+=amount+(t.fee||0);
+      p.qty=p.qty===null||quantity===null?null:p.qty+quantity;
+    }else if(t.close){
+      if(p.cost<=0)return null;
+      p.qty=0;p.cost=0;
+    }else{
+      if(p.qty===null||quantity===null||quantity>p.qty+1e-8||quantity<=0)return null;
+      p.cost-=p.cost/p.qty*quantity;p.qty-=quantity;
+      if(p.qty<1e-8){p.qty=0;p.cost=0}
+    }
+  }
+  return result
+}
+function validTrades(trades){return calculate(trades)!==null}
+function updateTicker(){
+  const ticker=tickerOf($('tradeTicker').value);
+  $('company').value=Object.hasOwn(constituents,ticker)?constituents[ticker]:'';
+  $('tradeTicker').setCustomValidity(ticker&&!Object.hasOwn(constituents,ticker)?'Ticker no encontrado en el catálogo S&P 500.':'');
+  $('closeLabel').hidden=$('tradeForm').elements.type.value!=='Venta';
+}
+$('tradeTicker').addEventListener('input',updateTicker);
+$('tradeForm').elements.type.addEventListener('change',updateTicker);
+form('tradeForm','trades');form('analysisForm','analyses');form('newsForm','news');form('decisionForm','decisions');
+function positions(){
+  return Object.values(calculate(db.trades)||{}).filter(p=>p.cost>1e-8).map(p=>{
+    const a=[...db.analyses].filter(a=>a.ticker===p.ticker&&a.market!=null).sort((a,b)=>b.date.localeCompare(a.date))[0];
+    return {...p,market:a?.market??null,value:a&&p.qty!==null?p.qty*a.market:null}
+  })
+}
+function row(body,values,action){const tr=document.createElement('tr');for(const v of values)tr.append(element('td',v));if(action){const td=document.createElement('td');td.append(action);tr.append(td)}body.append(tr)}
+function remove(collection,id){if(!confirm('¿Eliminar este registro del repositorio?'))return;const remaining=db[collection].filter(r=>r.id!==id);if(collection==='trades'&&!validTrades(remaining)){status('El movimiento es necesario para respaldar una venta posterior.');return}db[collection]=remaining;save()}
+function deleteButton(collection,id){const b=element('button','Eliminar');b.className='danger';b.onclick=()=>remove(collection,id);return b}
+function history(id,collection,describe){const root=$(id);root.replaceChildren();const filter=$('filter').value;const records=[...db[collection]].filter(r=>!filter||r.ticker===filter).sort((a,b)=>b.date.localeCompare(a.date));if(!records.length)root.append(element('p','Sin registros todavía.'));for(const r of records){const art=document.createElement('article');art.append(element('h3',`${r.ticker} · ${r.date}`),element('p',describe(r)));if(collection==='news'&&/^https?:\/\//i.test(r.url)){const a=element('a','Abrir fuente');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';art.append(a)}art.append(deleteButton(collection,r.id));root.append(art)}}
+function render(){const selected=$('filter').value;$('filter').replaceChildren(new Option('Todos',''));for(const ticker of new Set([...db.trades,...db.analyses,...db.news,...db.decisions].map(r=>r.ticker)))$('filter').append(new Option(ticker,ticker));$('filter').value=[...$('filter').options].some(o=>o.value===selected)?selected:'';const ps=positions();const total=ps.reduce((s,p)=>s+(p.value??0),0);const complete=ps.every(p=>p.value!==null);$('metrics').replaceChildren();for(const [label,value] of [['Posiciones',ps.length],['Valor mercado',complete?usd(total):'Incompleto'],['Coste pendiente',usd(ps.reduce((s,p)=>s+p.cost,0))]]){const d=document.createElement('div');d.className='metric';d.append(element('span',label),element('strong',value));$('metrics').append(d)}
+$('positions').replaceChildren();for(const p of ps)row($('positions'),[p.ticker,p.qty===null?'—':num(p.qty),p.qty?usd(p.cost/p.qty):'—',usd(p.market),usd(p.value),complete&&total?(100*p.value/total).toFixed(2)+'%':'—']);
+$('trades').replaceChildren();for(const t of [...db.trades].sort((a,b)=>b.date.localeCompare(a.date)))row($('trades'),[t.date,t.ticker,t.type,usd(t.amount??t.qty*t.price),usd(t.price)]);
+history('analysisList','analyses',r=>`${r.method} · Mercado ${usd(r.market)} · Objetivo ${usd(r.target)}\n${r.notes}`);
+history('newsList','news',r=>`${r.title} · ${r.source}\n${r.notes}`);
+history('decisionList','decisions',r=>`${r.view} · Objetivo ${usd(r.target)}\n${r.notes}`);
+$('tickers').replaceChildren();for(const ticker of Object.keys(constituents)){const o=document.createElement('option');o.value=ticker;$('tickers').append(o)}}
+$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`repositorio-acciones-${currentDate}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('import').onclick=()=>$('file').click();
+function isRepository(data){
+  return data&&data.version===1&&['trades','analyses','news','decisions'].every(k=>
+    Array.isArray(data[k])&&data[k].every(r=>r&&typeof r.id==='string'&&typeof r.ticker==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date))
+  )&&data.trades.every(t=>['Compra','Venta'].includes(t.type)&&
+    ((Number.isFinite(t.amount)&&t.amount>0&&(t.price===null||Number.isFinite(t.price)&&t.price>0))||
+    (Number.isFinite(t.qty)&&t.qty>0&&Number.isFinite(t.price)&&t.price>0))&&
+    (t.fee==null||Number.isFinite(t.fee)&&t.fee>=0)
+  )&&validTrades(data.trades)
+}
+$('file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{
+    const data=JSON.parse(await file.text());
+    if(!isRepository(data))throw Error();
+    if(confirm('¿Reemplazar el repositorio actual con el archivo importado?')){db=data;save()}
+  }catch(error){status('El archivo no tiene el formato de repositorio esperado.')}
+  finally{e.target.value=''}
+};
+tab('portfolio');render();if(!$('status').textContent)status('Repositorio local del navegador · Sin conexión automática al mercado');
+</script>
+</body></html>
