@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seguimiento a Acciones</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header><h1>Seguimiento a Acciones</h1><p>Portafolio en USD · Investigación financiera</p></header>
+<nav id="navigation"></nav>
+<main>
+  <p id="message" role="status" aria-live="polite"></p>
+  <section id="portfolio">
+    <h2>Portafolio</h2>
+    <div class="card">
+      <h3>Nuevo movimiento</h3>
+      <form id="trade-form">
+        <div class="fields">
+          <label>Ticker<input name="ticker" list="catalog" required autocomplete="off"></label>
+          <label>Empresa<input id="company" readonly></label>
+          <label>Tipo<select name="type"><option>Compra</option><option>Venta</option></select></label>
+          <label>Fecha<input name="date" type="date" required></label>
+          <label>Importe USD<input name="amount" type="number" min="0.000001" step="any" required></label>
+          <label>Precio unitario USD, opcional<input name="price" type="number" min="0.000001" step="any"></label>
+        </div>
+        <label id="close-option" hidden><input name="close" type="checkbox"> Cerrar posición completa</label>
+        <p class="muted">Las ventas parciales requieren precios de ejecución conocidos. Los movimientos quedan en el historial.</p>
+        <button>Guardar movimiento</button>
+      </form>
+    </div>
+    <div class="card"><h3>Posiciones abiertas</h3><div class="scroll"><table><thead><tr><th>Ticker</th><th>Acciones</th><th>Coste USD</th><th>Precio mercado</th><th>Valor USD</th><th>Peso</th></tr></thead><tbody id="positions"></tbody></table></div></div>
+    <div class="card"><h3>Movimientos históricos</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe</th><th>Precio</th></tr></thead><tbody id="trades"></tbody></table></div></div>
+  </section>
+  <section id="research" hidden>
+    <h2>Revisión de acciones</h2>
+    <label>Acción<input id="research-ticker" list="catalog" placeholder="AAPL"></label>
+    <nav id="chapters"></nav>
+    <div class="card">
+      <h3 id="chapter-title"></h3>
+      <form id="study-form">
+        <div class="fields">
+          <label>Fecha de corte<input name="cutoff" type="date" required></label>
+          <label>Título<input name="title" required></label>
+          <label>Identificador del estudio<input name="series" value="principal" pattern="[a-z0-9][a-z0-9_-]{0,59}" required placeholder="dcf"></label>
+          <label>Metodología<input name="method"></label>
+          <label>Precio mercado USD<input name="market_price" type="number" min="0.000001" step="any"></label>
+          <label>Precio objetivo USD<input name="target_price" type="number" min="0.000001" step="any"></label>
+          <label>Versión de código<input name="code_version" placeholder="Commit o versión"></label>
+        </div>
+        <label>Contenido y supuestos<textarea name="notes" required></textarea></label>
+        <label>Fuentes y enlaces<textarea name="sources"></textarea></label>
+        <label>Revisiones relacionadas<select id="references" multiple></select></label>
+        <button>Guardar nueva revisión</button>
+      </form>
+    </div>
+    <div class="card"><h3>Historial del capítulo</h3><div id="study-history"></div></div>
+  </section>
+  <section id="optimization" hidden>
+    <h2>Optimización de portafolio</h2>
+    <div class="card"><p>Capítulo reservado para la etapa posterior.</p><ul><li>Rendimientos e índices de referencia</li><li>Riesgo, volatilidad y correlaciones</li><li>Concentración y restricciones</li><li>Rebalanceo y evaluación de resultados</li></ul></div>
+  </section>
+  <section id="repository" hidden>
+    <h2>Repositorio local</h2>
+    <div class="card">
+      <p>Los registros se guardan en SQLite en datos/privados/seguimiento.sqlite3.</p>
+      <a class="button" href="/api/backup">Descargar respaldo SQLite</a>
+      <h3>Importar respaldo del prototipo</h3>
+      <p>Se importan movimientos, análisis, noticias y evaluaciones. La operación se cancela si algún registro falla. Los identificadores duplicados se rechazan.</p>
+      <form id="import-form"><input type="file" id="import-file" accept=".json" required><button>Importar respaldo</button></form>
+      <p class="muted">Conserva también una copia del JSON original.</p>
+    </div>
+  </section>
+</main>
+<datalist id="catalog"></datalist>
+</body>
+</html>
