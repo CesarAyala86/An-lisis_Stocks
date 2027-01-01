@@ -25,16 +25,18 @@
           <label>Empresa<input id="company" readonly></label>
           <label>Tipo<select name="type"><option>Compra</option><option>Venta</option><option>Dividendo</option><option>Desdoblamiento</option></select></label>
           <label>Fecha<input name="date" type="date" required></label>
-          <label>Importe USD o factor de desdoblamiento<input name="amount" type="number" min="0.000001" step="any" required></label>
-          <label>Precio unitario USD, opcional<input name="price" type="number" min="0.000001" step="any"></label>
+          <label>Importe USD o factor de desdoblamiento<input name="amount" type="number" min="0.000000000001" step="any" required></label>
+          <label>Precio unitario USD<input name="price" type="number" min="0.000000000001" step="any"></label>
+          <label>Cantidad de acciones, opcional<input name="quantity" type="number" min="0.000000000001" step="any"></label>
         </div>
+        <p id="trade-calculation" class="muted" aria-live="polite"></p>
         <label id="close-option" hidden><input name="close" type="checkbox"> Cerrar posición completa</label>
         <p class="muted">Las ventas parciales requieren precios de ejecución conocidos. Los movimientos quedan en el historial.</p>
         <button>Guardar movimiento</button>
       </form>
     </div>
     <div class="card"><h3>Posiciones abiertas</h3><p id="performance"></p><div class="scroll"><table><thead><tr><th>Ticker</th><th>Acciones</th><th>Coste USD</th><th>Precio mercado</th><th>Valor USD</th><th>Peso</th></tr></thead><tbody id="positions"></tbody></table></div></div>
-    <div class="card"><h3>Movimientos históricos</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe</th><th>Precio</th><th>Estado</th></tr></thead><tbody id="trades"></tbody></table></div></div>
+    <div class="card"><h3>Movimientos históricos</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe</th><th>Precio</th><th>Acciones</th><th>Estado</th></tr></thead><tbody id="trades"></tbody></table></div></div>
   </section>
   <section id="research" hidden>
     <h2>Revisión de acciones</h2>

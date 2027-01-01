@@ -73,13 +73,18 @@ def connect(path):
 def initialize(path):
     with connect(path) as connection:
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version > 2:
+        if version > 3:
             raise ValueError("La base de datos requiere una versión más reciente")
         if version == 0:
             connection.executescript(SCHEMA)
             version = 1
         if version == 1:
             connection.executescript(MIGRATION_2)
+            version = 2
+        if version == 2:
+            with connection:
+                connection.execute("ALTER TABLE trades ADD COLUMN quantity TEXT")
+                connection.execute("PRAGMA user_version = 3")
 
 
 def event(connection, action, reference):

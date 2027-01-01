@@ -14,6 +14,10 @@ function rememberPending() {
 }
 const money = value => value == null || value === '' ? '—' :
   Number(value).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
+const quantityText = value => value == null || value === '' ? '—' :
+  Number(value).toLocaleString('en-US', {maximumFractionDigits: 12, useGrouping: false});
+const unitPrice = value => value == null || value === '' ? '—' :
+  Number(value).toLocaleString('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 12});
 const symbol = value => value.trim().toUpperCase();
 const today = () => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -110,7 +114,7 @@ function renderPortfolio() {
   const total = values.reduce((sum, position) => sum + (position.value ?? 0), 0);
   $('positions').replaceChildren();
   values.forEach(position => tableRow($('positions'), [
-    position.ticker, position.quantity == null ? '—' : Number(position.quantity).toPrecision(8),
+    position.ticker, position.quantity == null ? '—' : quantityText(position.quantity),
     money(position.cost), position.market ? money(position.market) + ' · ' + prices[position.ticker].date + ' · ' + prices[position.ticker].source +
       (Date.parse(currentDay()) - Date.parse(prices[position.ticker].date) > 7 * 86400000 ? ' · Antiguo' : '') : '—', money(position.value),
     complete && total ? (100 * position.value / total).toFixed(2) + '%' : '—'
@@ -118,7 +122,8 @@ function renderPortfolio() {
   $('trades').replaceChildren();
   [...state.trades].reverse().forEach(trade => {
     const row = document.createElement('tr');
-    [trade.date, trade.ticker, trade.type, trade.type === 'Desdoblamiento' ? trade.amount + '×' : money(trade.amount), money(trade.price)]
+    const quantity = trade.quantity ?? (['Compra', 'Venta'].includes(trade.type) && trade.price ? Number(trade.amount) / Number(trade.price) : null);
+    [trade.date, trade.ticker, trade.type, trade.type === 'Desdoblamiento' ? trade.amount + '×' : money(trade.amount), unitPrice(trade.price), quantityText(quantity)]
       .forEach(value => row.append(node('td', value)));
     const cell = document.createElement('td');
     if (trade.void_date) cell.textContent = 'Anulado · ' + trade.void_reason;
@@ -228,6 +233,27 @@ function renderGovernance() {
   });
   if ([...select.options].some(option => option.value === selected)) select.value = selected;
 }
+function updateTradeCalculation() {
+  const form = $('trade-form');
+  const corporate = ['Dividendo', 'Desdoblamiento'].includes(form.elements.type.value);
+  const quantity = form.elements.quantity;
+  const amount = form.elements.amount;
+  const price = form.elements.price;
+  quantity.disabled = corporate;
+  price.disabled = corporate;
+  if (corporate) { quantity.value = ''; price.value = ''; }
+  const byQuantity = !corporate && quantity.value !== '';
+  amount.readOnly = byQuantity;
+  amount.required = !byQuantity;
+  price.required = byQuantity;
+  if (byQuantity) {
+    amount.value = Number(quantity.value) > 0 && Number(price.value) > 0
+      ? String(Number(quantity.value) * Number(price.value)) : '';
+  }
+  $('trade-calculation').textContent = !corporate && Number(price.value) > 0 && Number(amount.value) > 0
+    ? 'Acciones calculadas · ' + quantityText(byQuantity ? quantity.value : Number(amount.value) / Number(price.value))
+    : '';
+}
 function updateTicker() {
   const form = $('trade-form');
   const ticker = symbol(form.elements.ticker.value);
@@ -235,8 +261,7 @@ function updateTicker() {
   form.elements.ticker.setCustomValidity(ticker && !state?.catalog[ticker] ? 'Ticker fuera del catálogo' : '');
   $('close-option').hidden = form.elements.type.value !== 'Venta';
   const corporate = ['Dividendo', 'Desdoblamiento'].includes(form.elements.type.value);
-  form.elements.price.disabled = corporate;
-  if (corporate) form.elements.price.value = '';
+  updateTradeCalculation();
 }
 function render() {
   $('catalog').replaceChildren();
@@ -253,6 +278,9 @@ function render() {
 }
 $('trade-form').elements.ticker.oninput = updateTicker;
 $('trade-form').elements.type.onchange = updateTicker;
+$('trade-form').elements.quantity.oninput = updateTradeCalculation;
+$('trade-form').elements.price.oninput = updateTradeCalculation;
+$('trade-form').elements.amount.oninput = updateTradeCalculation;
 $('research-ticker').oninput = renderStudies;
 $('method-form').onsubmit = async event => {
   event.preventDefault();
@@ -267,6 +295,8 @@ $('trade-form').onsubmit = async event => {
   data.ticker = symbol(data.ticker);
   data.close = data.type === 'Venta' && form.elements.close.checked;
   data.price ||= null;
+  data.quantity ||= null;
+  if (data.quantity) data.amount = null;
   try {
     await post('/api/trades', data);
     resetForm(form); updateTicker(); message('Movimiento guardado.');

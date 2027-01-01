@@ -40,7 +40,7 @@ Para conservar las fichas de metodología aprobadas en Git, ejecuta `python3 scr
 
 ## Datos
 
-Desarrollo utiliza datos/privados/seguimiento.sqlite3 y producción datos/privados/produccion.sqlite3. Las cotizaciones requieren fuente y aprobación del estudio de mercado para alimentar el portafolio. Los movimientos anulados permanecen en el historial. Las compras sin precio unitario requieren corrección para calcular cantidades.
+Desarrollo utiliza datos/privados/seguimiento.sqlite3 y producción datos/privados/produccion.sqlite3. Las cotizaciones requieren fuente y aprobación del estudio de mercado para alimentar el portafolio. En compras y ventas puedes ingresar cantidad fraccionaria y precio unitario para calcular el importe, o importe y precio para calcular la cantidad. Los movimientos anteriores se conservan sin reescritura. Los movimientos anulados permanecen en el historial. Las compras sin precio unitario requieren corrección para calcular cantidades.
 
 Descarga respaldos SQLite desde Repositorio. Para verificar y recuperar una copia a un archivo nuevo:
 

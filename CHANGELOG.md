@@ -4,6 +4,7 @@
 
 - Instalar versiones etiquetadas en GitHub y verificar su commit antes de iniciar producción.
 - Retirar la publicación local que modificaba main.
+- Admitir cantidades fraccionarias y precios decimales vinculados al importe.
 
 ## En desarrollo — 0.3.0
 

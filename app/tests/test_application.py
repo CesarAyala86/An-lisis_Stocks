@@ -31,6 +31,42 @@ class ApplicationTests(unittest.TestCase):
             self.assertEqual(len(db.trades(connection)), 3)
             self.assertEqual(portfolio.positions(db.trades(connection)), [])
 
+    def test_fractional_quantity_and_price_are_preserved(self):
+        from decimal import Decimal
+        with db.connect(self.path) as connection:
+            add_trade(connection, dict(ticker="AAPL", date="2026-01-01", type="Compra",
+                                       quantity="0.123456789012", price="123.456789", amount=None))
+            trade = db.trades(connection)[0]
+            self.assertEqual(Decimal(trade["quantity"]), Decimal("0.123456789012"))
+            self.assertEqual(Decimal(trade["amount"]), Decimal("0.123456789012") * Decimal("123.456789"))
+            self.assertEqual(portfolio.positions(db.trades(connection))[0]["quantity"], Decimal("0.123456789012"))
+            add_trade(connection, dict(ticker="AAPL", date="2026-01-02", type="Venta",
+                                       quantity="0.000000000001", price="123.456789", amount=None))
+            self.assertEqual(portfolio.positions(db.trades(connection))[0]["quantity"], Decimal("0.123456789011"))
+
+    def test_migration_preserves_existing_trade(self):
+        import sqlite3
+        path = Path(self.directory.name) / "previous.sqlite3"
+        with sqlite3.connect(path) as connection:
+            connection.executescript(db.SCHEMA)
+            connection.executescript(db.MIGRATION_2)
+            connection.execute("INSERT INTO trades(id,date,ticker,type,amount,price) VALUES (?,?,?,?,?,?)",
+                               ("old", "2026-01-01", "AAPL", "Compra", "25", "10"))
+        db.initialize(path)
+        with db.connect(path) as connection:
+            trade = db.trades(connection)[0]
+            self.assertEqual((trade["amount"], trade["price"], trade["quantity"]), ("25", "10", None))
+            self.assertEqual(str(portfolio.positions([trade])[0]["quantity"]), "2.5")
+
+    def test_quantity_requires_price_and_consistent_amount(self):
+        for payload in (dict(quantity="0.5", price=None, amount=None),
+                        dict(quantity="0.5", price="10", amount="9")):
+            with self.assertRaises(ValueError):
+                with db.connect(self.path) as connection:
+                    add_trade(connection, dict(ticker="AAPL", date="2026-01-01", type="Compra", **payload))
+        with db.connect(self.path) as connection:
+            self.assertEqual(db.trades(connection), [])
+
     def test_invalid_sale_rolls_back(self):
         with self.assertRaises(ValueError):
             with db.connect(self.path) as connection:

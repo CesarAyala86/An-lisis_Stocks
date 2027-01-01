@@ -100,17 +100,24 @@ def add_trade(connection, data, legacy=False):
     kind = data.get("type")
     if kind not in ("Compra", "Venta", "Dividendo", "Desdoblamiento"):
         raise ValueError("Tipo de movimiento inválido")
+    price = str(portfolio.positive(data["price"], "Precio")) if data.get("price") not in (None, "") else None
+    raw_quantity = data.get("quantity") if not legacy else data.get("qty")
+    quantity = None
+    if raw_quantity not in (None, ""):
+        if kind not in ("Compra", "Venta") or price is None:
+            raise ValueError("La cantidad de acciones requiere compra o venta y precio unitario")
+        quantity = portfolio.positive(raw_quantity, "Cantidad")
     amount = data.get("amount")
-    if amount is None and legacy:
-        amount = portfolio.positive(data.get("qty"), "Cantidad") * portfolio.positive(data.get("price"), "Precio")
+    if quantity is not None:
+        calculated = quantity * portfolio.positive(price, "Precio")
+        tolerance = portfolio.Decimal("0.000001" if legacy else "0.00000001")
+        if amount not in (None, "") and abs(portfolio.positive(amount, "Importe") - calculated) > tolerance:
+            raise ValueError("Cantidad, precio e importe inconsistentes")
+        if amount in (None, ""):
+            amount = calculated
     amount = str(portfolio.positive(amount, "Importe"))
-    price = str(portfolio.positive(data["price"], "Precio")) if data.get("price") is not None else None
     if kind in ("Dividendo", "Desdoblamiento") and price is not None:
         raise ValueError("Dividendos y desdoblamientos no admiten precio unitario")
-    if legacy and data.get("qty") is not None:
-        quantity = portfolio.positive(data["qty"], "Cantidad histórica")
-        if price is None or abs(quantity * portfolio.positive(price, "Precio") - portfolio.positive(amount, "Importe")) > portfolio.Decimal("0.000001"):
-            raise ValueError("Cantidad, precio e importe históricos inconsistentes")
     fee = str(data.get("fee") or 0) if legacy else "0"
     if fee != "0":
         portfolio.positive(fee, "Comisión histórica")
@@ -119,9 +126,10 @@ def add_trade(connection, data, legacy=False):
         raise ValueError("Indicador de cierre inválido")
     identifier = str(data.get("id") or uuid.uuid4()) if legacy else str(uuid.uuid4())
     connection.execute("""
-        INSERT INTO trades(id,date,ticker,type,amount,price,close,fee)
-        VALUES (?,?,?,?,?,?,?,?)
-    """, (identifier, day, symbol, kind, amount, price, int(close), fee))
+        INSERT INTO trades(id,date,ticker,type,amount,price,close,fee,quantity)
+        VALUES (?,?,?,?,?,?,?,?,?)
+    """, (identifier, day, symbol, kind, amount, price, int(close), fee,
+          str(quantity) if quantity is not None else None))
     portfolio.positions(db.trades(connection))
     db.event(connection, "trade.imported" if legacy else "trade.created", identifier)
     return identifier

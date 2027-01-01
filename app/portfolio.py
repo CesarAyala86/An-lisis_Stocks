@@ -27,7 +27,8 @@ def calculate(trades):
         })
         amount = positive(trade["amount"], "Importe")
         price = positive(trade["price"], "Precio") if trade.get("price") else None
-        quantity = amount / price if price else None
+        quantity = (positive(trade["quantity"], "Cantidad") if trade.get("quantity")
+                    else amount / price if price else None)
         if trade["type"] in ("Dividendo", "Desdoblamiento"):
             if position["cost"] <= 0:
                 raise ValueError(f"No existe posición abierta en {ticker} en esa fecha")
@@ -47,19 +48,21 @@ def calculate(trades):
             previous_cost = position["cost"]
             if trade.get("close"):
                 if position["quantity"] is not None and quantity is not None:
-                    if abs(quantity - position["quantity"]) > Decimal("0.00000001"):
+                    tolerance = max(abs(quantity), abs(position["quantity"])) * Decimal("1e-24")
+                    if abs(quantity - position["quantity"]) > tolerance:
                         raise ValueError("El precio y el importe no coinciden con el cierre completo")
                 position.update(quantity=Decimal(0), cost=Decimal(0))
             else:
                 held = position["quantity"]
                 if held is None or quantity is None:
                     raise ValueError("Una venta parcial requiere precios de ejecución conocidos")
-                if quantity > held and quantity - held > Decimal("0.00000001"):
+                tolerance = max(abs(quantity), abs(held)) * Decimal("1e-24")
+                if quantity - held > tolerance:
                     raise ValueError(f"La venta supera la posición de {ticker}")
                 quantity = min(quantity, held)
                 position["cost"] -= position["cost"] / held * quantity
                 position["quantity"] -= quantity
-                if position["quantity"] <= Decimal("0.00000001"):
+                if position["quantity"] <= tolerance:
                     position.update(quantity=Decimal(0), cost=Decimal(0))
             allocated_cost = previous_cost - position["cost"]
             realized += amount - Decimal(trade.get("fee", "0")) - allocated_cost
