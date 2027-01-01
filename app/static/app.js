@@ -202,11 +202,9 @@ function renderGovernance() {
   badge.className = 'version ' + (governance.approved ? 'approved' : 'draft');
   $('code-status').textContent = badge.textContent + ' · Commit ' +
     (governance.commit || 'sin identificar') + (governance.clean ? '' : ' · Reinicia después de confirmar los cambios');
-  $('publish').hidden = production || governance.approved;
-  $('publish').disabled = !governance.clean;
-  $('publish').onclick = () => confirmApproval('/api/publish');
+  $('publish').hidden = true;
   $('release-list').replaceChildren(...governance.releases.map(release =>
-    node('p', `v${release.version} · ${release.commit.slice(0, 12)} · ${release.reviewer} · ${release.date} · ${release.comment}`)));
+    node('p', `v${release.version} · ${release.tag} · ${release.commit.slice(0, 12)} · instalada ${release.date}`)));
   $('method-form').hidden = production;
   const list = $('method-list');
   list.replaceChildren();

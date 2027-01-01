@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## En desarrollo — 0.4.0
+
+- Instalar versiones etiquetadas en GitHub y verificar su commit antes de iniciar producción.
+- Retirar la publicación local que modificaba main.
+
 ## En desarrollo — 0.3.0
 
 - Entornos separados de desarrollo y producción con publicaciones por commit aprobado.

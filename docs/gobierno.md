@@ -6,7 +6,7 @@ Git conserva las versiones mediante commits. La rama `main` representa la línea
 
 Usamos versiones de desarrollo 0.x y la convención MAJOR.MINOR.PATCH para cambios incompatibles, funciones compatibles y correcciones respectivamente. Actualiza VERSION y CHANGELOG al preparar una publicación. Una etiqueta anotada `vX.Y.Z` identifica cada publicación aprobada. Las etiquetas publicadas se conservan.
 
-La interfaz de desarrollo publica únicamente un commit limpio que coincide con el código cargado al iniciar el servidor. La aprobación explícita crea la etiqueta, adelanta main por fast-forward y guarda un manifiesto con hashes del código. Si main divergió, integra primero los cambios mediante Git y vuelve a revisar el commit. Producción carga una copia verificada de la última publicación y utiliza una base independiente.
+GitHub exige PR y pruebas para integrar en main. César revisa y fusiona manualmente. No se exige una aprobación formal de otro usuario. La publicación se identifica mediante una etiqueta vMAJOR.MINOR.PATCH en la línea principal de main. El Mac instala esa etiqueta con run.py sync y producción verifica su origen al iniciar. La aplicación no modifica main ni crea etiquetas. Producción utiliza una base independiente.
 
 ## Aprobación
 
@@ -32,7 +32,7 @@ Los movimientos personales y respaldos se guardan fuera de Git. Los JSON vincula
 
 Antes de integrar, verifica sintaxis, cálculos, compatibilidad con históricos y recuperación de datos. Documenta pruebas realizadas y limitaciones. Las revisiones de investigación incluyen comprobación de unidades, fechas, sesgos y sensibilidad. Guarda el identificador del commit usado para cada resultado.
 
-Ejecuta `sh scripts/verificar.sh` antes de integrar. El validador comprueba estructura, fechas, revisiones anteriores y referencias de commits para fichas aprobadas. La aprobación requiere una decisión explícita registrada en `docs/aprobaciones/`. La validación comprueba la presencia de los campos y no autentica al responsable.
+Ejecuta `sh scripts/verificar.sh` antes de integrar. El validador comprueba estructura, fechas, revisiones anteriores y referencias de commits para fichas aprobadas. La decisión de integrar código se registra en el PR. Las aprobaciones metodológicas conservan su registro independiente. La validación comprueba la presencia de los campos y no autentica al responsable.
 
 ## Referencias
 

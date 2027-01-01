@@ -53,12 +53,12 @@ def void_trade(connection, data):
 class LocalServer(ThreadingHTTPServer):
     def release_status(self):
         if self.mode == "production":
-            manifest, _ = releases.verify(self.manifest)
-            published = [{key: item[key] for key in ("version", "commit", "reviewer", "date", "comment")}
+            manifest, _ = releases.verify(self.manifest, self.repository)
+            published = [{key: item[key] for key in ("version", "commit", "tag", "date", "source")}
                          for item, _ in self.available_releases()]
             return {"mode": self.mode, "approved": True, "clean": True,
                     "commit": manifest["commit"], "releases": published}
-        result = releases.status(ROOT, self.release_dir, self.startup)
+        result = releases.status(ROOT, self.release_dir, self.startup, self.repository)
         return {**result, "mode": self.mode}
 
     def code_commit(self):
@@ -80,7 +80,7 @@ class LocalServer(ThreadingHTTPServer):
                                    tuple(method[k] for k in ("id", "reviewer", "approved_at", "approval_comment")))
 
     def available_releases(self):
-        return [releases.verify(path) for path in self.release_dir.glob("*/manifest.json")]
+        return releases.installed(self.release_dir, self.repository)
 
 
 def ticker(value):
@@ -177,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "Host inválido"})
         if self.server.mode == "production":
             try:
-                releases.verify(self.server.manifest)
+                releases.verify(self.server.manifest, self.server.repository)
             except (ValueError, OSError, KeyError):
                 return self.send(503, {"error": "La publicación aprobada no supera la verificación"})
         path = urlparse(self.path).path
@@ -216,7 +216,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "Solicitud no autorizada"})
         try:
             if self.server.mode == "production":
-                releases.verify(self.server.manifest)
+                releases.verify(self.server.manifest, self.server.repository)
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 10_000_000:
                 raise ValueError("Tamaño de solicitud inválido")
@@ -229,8 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/publish":
                 if self.server.mode != "development":
                     raise ValueError("Solo desarrollo puede publicar código")
-                manifest = releases.publish(ROOT, self.server.release_dir, self.server.startup, data)
-                return self.send(200, {"ok": True, "version": manifest["version"]})
+                raise ValueError("La publicación se realiza en GitHub. Usa run.py sync con una versión etiquetada.")
             with db.connect(self.server.database) as connection:
                 connection.execute("BEGIN IMMEDIATE")
                 request_id = self.headers.get("X-Request-ID", "")
@@ -292,15 +291,17 @@ def main():
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--mode", choices=("development", "production"), default="development")
     parser.add_argument("--release-manifest", type=Path)
+    parser.add_argument("--release-repository", type=Path)
     parser.add_argument("--governance", type=Path)
     parser.add_argument("--database", type=Path)
     args = parser.parse_args()
     startup = releases.source_state(ROOT) if args.mode == "development" else None
     release_dir = ROOT / "datos/privados/releases"
     if args.mode == "production":
-        if not args.release_manifest or not args.governance or not args.database:
+        if not args.release_manifest or not args.release_repository or not args.governance or not args.database:
             parser.error("Producción requiere una publicación aprobada y bases explícitas")
-        manifest, snapshot = releases.verify(args.release_manifest)
+        manifest, snapshot = releases.verify(args.release_manifest, args.release_repository)
+        releases.verify_remote(manifest, args.release_repository)
         if snapshot.resolve() != ROOT:
             parser.error("El código no corresponde a la publicación aprobada")
         startup = {"commit": manifest["commit"], "clean": True}
@@ -313,6 +314,7 @@ def main():
     server.mode = args.mode
     server.startup = startup
     server.release_dir = release_dir
+    server.repository = args.release_repository if args.mode == "production" else ROOT
     server.manifest = args.release_manifest
     server.governance = args.governance
     print(f"Abre http://127.0.0.1:{server.server_port} en tu navegador. Ctrl+C para salir.", flush=True)

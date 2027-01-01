@@ -20,13 +20,17 @@ Abre http://127.0.0.1:8765. Producción requiere una publicación aprobada. Ambo
 
 ## Aprobar y publicar
 
-1. Revisa código y pruebas. Actualiza VERSION y CHANGELOG para una nueva versión.
-2. Confirma los cambios en Git. Reinicia desarrollo desde ese commit limpio.
-3. En Versiones, revisa el commit y pulsa Publicar commit aprobado. Registra responsable, motivo y confirmación.
-4. La publicación crea una etiqueta Git, avanza main por fast-forward cuando corresponde y guarda una copia verificada del commit.
-5. Inicia o reinicia producción para utilizar la última publicación.
+GitHub es la fuente oficial. Los cambios de código pasan por un PR a main con pruebas satisfactorias. César revisa y fusiona manualmente. La regla exige PR y pruebas, aunque no restringe la fusión a una identidad concreta.
 
-El encabezado muestra versión, entorno y estado. Desarrollo sin aprobación aparece en amarillo. Una publicación aprobada aparece en verde. Cada commit publicado necesita una versión distinta. El registro es local y el responsable se identifica por su nombre declarado.
+1. Actualiza VERSION y CHANGELOG en la rama de desarrollo y ejecuta las pruebas.
+2. Presenta el PR y espera las verificaciones de GitHub. César decide si lo integra.
+3. En GitHub, crea una etiqueta vMAJOR.MINOR.PATCH sobre el commit integrado de main. Debe coincidir con VERSION. Puedes crearla al publicar un release de GitHub.
+4. En el Mac, desde desarrollo, instala la etiqueta con `python3 run.py sync 0.4.0` sustituyendo la versión por la publicada.
+5. Ejecuta `python3 run.py production`. La aplicación vuelve a consultar GitHub al iniciar y verifica el contenido contra el commit. Sin versión explícita utiliza la última instalación. Para elegir otra instalada ejecuta `python3 run.py production 0.4.0`.
+
+La sincronización no crea etiquetas ni modifica main local. Requiere acceso de lectura al repositorio privado. Las etiquetas no deben moverse ni reutilizarse. Si GitHub no está disponible, producción no inicia hasta poder verificar su origen. Las publicaciones locales anteriores se conservan, pero no se ejecutan con este flujo.
+
+El encabezado distingue desarrollo y producción. Los manifiestos locales permiten verificar la integridad de los archivos contra Git. La administración del Mac sigue siendo una frontera de confianza.
 
 ## Metodologías y estudios
 
