@@ -115,7 +115,7 @@ function renderPortfolio() {
   $('positions').replaceChildren();
   values.forEach(position => tableRow($('positions'), [
     position.ticker, position.quantity == null ? '—' : quantityText(position.quantity),
-    money(position.cost), position.market ? money(position.market) + ' · ' + prices[position.ticker].date + ' · ' + prices[position.ticker].source +
+    unitPrice(position.average_cost), money(position.cost), position.market ? money(position.market) + ' · ' + prices[position.ticker].date + ' · ' + prices[position.ticker].source +
       (Date.parse(currentDay()) - Date.parse(prices[position.ticker].date) > 7 * 86400000 ? ' · Antiguo' : '') : '—', money(position.value),
     complete && total ? (100 * position.value / total).toFixed(2) + '%' : '—'
   ]));

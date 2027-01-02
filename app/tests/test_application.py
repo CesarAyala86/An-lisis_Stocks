@@ -44,6 +44,21 @@ class ApplicationTests(unittest.TestCase):
                                        quantity="0.000000000001", price="123.456789", amount=None))
             self.assertEqual(portfolio.positions(db.trades(connection))[0]["quantity"], Decimal("0.123456789011"))
 
+    def test_average_purchase_cost_after_sales_and_split(self):
+        with db.connect(self.path) as connection:
+            add_trade(connection, self.trade("Compra", 100, 10))
+            add_trade(connection, self.trade("Compra", 60, 12, day="2026-01-02"))
+            add_trade(connection, self.trade("Venta", 24, 12, day="2026-01-03"))
+            add_trade(connection, self.trade("Desdoblamiento", 2, day="2026-01-04"))
+            position = portfolio.positions(db.trades(connection))[0]
+            self.assertEqual(position["quantity"], 26)
+            self.assertAlmostEqual(position["average_cost"], position["cost"] / 26)
+
+    def test_unknown_purchase_price_has_no_average_cost(self):
+        with db.connect(self.path) as connection:
+            add_trade(connection, self.trade("Compra", 400))
+            self.assertIsNone(portfolio.positions(db.trades(connection))[0]["average_cost"])
+
     def test_migration_preserves_existing_trade(self):
         import sqlite3
         path = Path(self.directory.name) / "previous.sqlite3"
