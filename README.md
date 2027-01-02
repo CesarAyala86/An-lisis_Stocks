@@ -1,29 +1,72 @@
 # Seguimiento a Acciones
 
-Aplicación local y laboratorio de investigación financiera en USD. La aplicación actual se abre mediante `seguimiento.html`, junto a `constituyentes.js`. Se conserva como línea base pendiente de revisión del propietario.
+Aplicación local en USD con investigación financiera, Git y SQLite.
+
+## Ejecutar
+
+Desde la carpeta desarrollo:
+
+```sh
+python3 run.py development
+```
+
+Abre http://127.0.0.1:8766. Para producción:
+
+```sh
+python3 run.py production
+```
+
+Abre http://127.0.0.1:8765. Producción requiere una publicación aprobada. Ambos servidores pueden ejecutarse simultáneamente en terminales distintas. Ctrl+C detiene cada servidor.
+
+## Aprobar y publicar
+
+GitHub es la fuente oficial. Los cambios de código pasan por un PR a main con pruebas satisfactorias. César revisa y fusiona manualmente. La regla exige PR y pruebas, aunque no restringe la fusión a una identidad concreta.
+
+1. Actualiza VERSION y CHANGELOG en la rama de desarrollo y ejecuta las pruebas.
+2. Presenta el PR y espera las verificaciones de GitHub. César decide si lo integra.
+3. En GitHub, crea una etiqueta vMAJOR.MINOR.PATCH sobre el commit integrado de main. Debe coincidir con VERSION. Puedes crearla al publicar un release de GitHub.
+4. En el Mac, desde desarrollo, instala la etiqueta con `python3 run.py sync 0.4.0` sustituyendo la versión por la publicada.
+5. Ejecuta `python3 run.py production`. La aplicación vuelve a consultar GitHub al iniciar y verifica el contenido contra el commit. Sin versión explícita utiliza la última instalación. Para elegir otra instalada ejecuta `python3 run.py production 0.4.0`.
+
+La sincronización no crea etiquetas ni modifica main local. Requiere acceso de lectura al repositorio privado. Las etiquetas no deben moverse ni reutilizarse. Si GitHub no está disponible, producción no inicia hasta poder verificar su origen. Las publicaciones locales anteriores se conservan, pero no se ejecutan con este flujo.
+
+El encabezado distingue desarrollo y producción. Los manifiestos locales permiten verificar la integridad de los archivos contra Git. La administración del Mac sigue siendo una frontera de confianza.
+
+## Metodologías y estudios
+
+En Versiones crea revisiones de metodología con descripción. Apruébalas explícitamente desde desarrollo una vez aprobado el commit de código asociado. Producción recibe las metodologías aprobadas. Cada estudio conserva metodología, commit, fuentes y revisiones. La evaluación final enlaza valoraciones, mercado y noticias aprobados.
+
+Para conservar las fichas de metodología aprobadas en Git, ejecuta `python3 scripts/exportar_metodologias.py`, revisa los archivos generados en metodologias/ y confírmalos en un commit. Cada revisión exportada incluye el commit de código y la aprobación.
+
+## Datos
+
+Desarrollo utiliza datos/privados/seguimiento.sqlite3 y producción datos/privados/produccion.sqlite3. Las cotizaciones requieren fuente y aprobación del estudio de mercado para alimentar el portafolio. En compras y ventas puedes ingresar cantidad fraccionaria y precio unitario para calcular el importe, o importe y precio para calcular la cantidad. Los movimientos anteriores se conservan sin reescritura. Los movimientos anulados permanecen en el historial. Las compras sin precio unitario requieren corrección para calcular cantidades.
+
+Descarga respaldos SQLite desde Repositorio. Para verificar y recuperar una copia a un archivo nuevo:
+
+```sh
+python3 scripts/restaurar.py respaldo.sqlite3 datos/privados/recuperado.sqlite3
+```
+
+Detén el servidor antes de sustituir una base. Conserva respaldos separados de ambas bases, datos/privados/releases y el repositorio Git. Las publicaciones y aprobaciones locales requieren respaldo externo independiente.
 
 ## Estructura
 
 | Ruta | Uso |
 | --- | --- |
-| `seguimiento.html`, `constituyentes.js` | Aplicación y catálogo local actuales |
-| `docs/decisiones/` | Decisiones técnicas y motivos de cambios |
-| `docs/gobierno.md` | Flujo de desarrollo, versiones y aprobaciones |
-| `analisis/` | Revisiones reproducibles de estudios y valoraciones |
-| `metodologias/` | Especificaciones de métodos financieros y estadísticos |
-| `datos/privados/` | Portafolio y respaldos personales, excluidos de Git |
-| `datos/cache/` | Descargas regenerables, excluidas de Git |
-| `scripts/` | Herramientas de validación |
-| `docs/plantillas/` | Formatos de análisis, decisiones y aprobaciones |
+| app/ | Interfaz, servidor, cálculos, publicaciones y pruebas |
+| analisis/acciones/ | Estudios por acción y capítulo |
+| analisis/portafolio/ | Investigación futura de portafolio |
+| metodologias/ | Especificaciones de métodos |
+| docs/ | Decisiones, aprobaciones y revisiones |
+| datos/privados/ | Bases y publicaciones privadas excluidas de Git |
+| seguimiento.html, constituyentes.js | Prototipo anterior y catálogo |
 
-## Inicio
+## Verificación
 
-Abre `seguimiento.html` en el navegador. En Repositorio, vincula el JSON local o descárgalo como respaldo. Conserva copias separadas de los datos privados.
+```sh
+python3 -m unittest discover -s app/tests -v
+sh scripts/verificar.sh
+```
 
-Para inspeccionar versiones usa `git log --oneline --decorate`, `git status` y `git show`. Instala Git para macOS o las herramientas de línea de comandos de Xcode si el sistema informa que Git no está disponible.
-
-Para validar las fichas de análisis ejecuta `perl scripts/validar_analisis.pl`.
-
-## Estado inicial
-
-La aplicación y el catálogo se incorporan tal como estaban al iniciar el control de versiones. La revisión del propietario sigue pendiente. El identificador de desarrollo inicial es 0.1.0 y todavía no representa una publicación aprobada. Consulta el flujo de aprobación en `docs/gobierno.md`.
+Los precios y noticias se registran manualmente. La integración automática con proveedores queda pendiente. El proyecto requiere Python 3.9 o posterior y Git.

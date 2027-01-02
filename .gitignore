@@ -3,6 +3,10 @@ repositorio-acciones*.json
 *.portfolio.json
 datos/privados/
 datos/cache/
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
 *.log
 .env
 .env.*
