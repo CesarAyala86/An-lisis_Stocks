@@ -1,9 +1,14 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-output=${1:-"$root/../Seguimiento Acciones.app"}
 mode=${2:-production}
 case "$mode" in production|development) ;; *) echo "Modo inválido" >&2; exit 1 ;; esac
+if [ "$mode" = development ]; then
+  default_output="$root/Seguimiento Portafolio.app"
+else
+  default_output="$root/../Seguimiento Portafolio.app"
+fi
+output=${1:-"$default_output"}
 if [ -e "$output" ]; then
   echo "El destino ya existe. Elige otro nombre para evitar sobrescribirlo." >&2
   exit 1
@@ -24,7 +29,7 @@ cat > "$output/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>SeguimientoAcciones</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundleIdentifier</key><string>local.seguimiento.acciones</string>
-<key>CFBundleName</key><string>Seguimiento Acciones</string>
+<key>CFBundleName</key><string>Seguimiento Portafolio</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>NSDocumentsFolderUsageDescription</key><string>Seguimiento Acciones necesita leer el proyecto y guardar sus datos locales.</string>
@@ -34,7 +39,7 @@ PLIST
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string $icon.icns" "$output/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $version" "$output/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $version" "$output/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Seguimiento Acciones" "$output/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Seguimiento Portafolio" "$output/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :SeguimientoMode string $mode" "$output/Contents/Info.plist"
 if [ "$mode" = development ]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier local.seguimiento.acciones.development" "$output/Contents/Info.plist"

@@ -20,10 +20,10 @@ Abre http://127.0.0.1:8765. Producción requiere una publicación aprobada. Ambo
 
 ## Abrir producción en macOS
 
-El lanzador `Seguimiento Acciones.app` se coloca junto a la carpeta `desarrollo`.
-Al abrirlo verifica la última versión instalada mediante el flujo de producción y abre el navegador.
-Para construir un acceso separado de desarrollo, usa
-`sh scripts/construir_lanzador_macos.sh "../Seguimiento Acciones - desarrollo.app" development`.
+Ambos lanzadores se llaman `Seguimiento Portafolio.app`. El de producción se coloca junto a la carpeta `desarrollo` y el de desarrollo dentro de ella. Sus iconos identifican el entorno.
+Al abrir producción se verifica la última versión instalada y se abre el navegador.
+Para construir el lanzador de desarrollo desde esa carpeta, usa
+`sh scripts/construir_lanzador_macos.sh "" development`.
 El menú **Acciones** o **Acciones Desarrollo** permite abrir la página o cerrar el servidor. Se requiere conexión y acceso al repositorio GitHub.
 Si el puerto 8765 está ocupado, detén la instancia anterior antes de abrir el lanzador.
 

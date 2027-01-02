@@ -58,7 +58,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
                 scopedRoot = nil
             }
         }
-        let expected = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("desarrollo")
+        let parent = Bundle.main.bundleURL.deletingLastPathComponent()
+        let expected = readableProject(parent) ? parent : parent.appendingPathComponent("desarrollo")
         if readableProject(expected) { return expected }
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
