@@ -13,7 +13,9 @@ final class Launcher: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let icon = NSImage(named: NSImage.applicationIconName)?.copy() as? NSImage {
+        let iconFile = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String
+        let iconURL = iconFile.flatMap { Bundle.main.url(forResource: $0, withExtension: nil) }
+        if let url = iconURL, let icon = NSImage(contentsOf: url) {
             icon.size = NSSize(width: 18, height: 18)
             item.button?.image = icon
             item.button?.imagePosition = .imageLeading
