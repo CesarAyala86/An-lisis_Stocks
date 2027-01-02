@@ -13,6 +13,11 @@ final class Launcher: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let icon = NSImage(named: NSImage.applicationIconName)?.copy() as? NSImage {
+            icon.size = NSSize(width: 18, height: 18)
+            item.button?.image = icon
+            item.button?.imagePosition = .imageLeading
+        }
         item.button?.title = development ? "Acciones Desarrollo" : "Acciones"
         let menu = NSMenu()
         let open = NSMenuItem(title: development ? "Abrir desarrollo" : "Abrir producción", action: #selector(openBrowser), keyEquivalent: "")
@@ -29,7 +34,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private func fail(_ message: String) {
         guard !stopping else { return }
         let alert = NSAlert()
-        alert.messageText = "No se pudo iniciar producción"
+        alert.messageText = development ? "No se pudo iniciar desarrollo" : "No se pudo iniciar producción"
         alert.informativeText = message
         alert.runModal()
         NSApp.terminate(nil)

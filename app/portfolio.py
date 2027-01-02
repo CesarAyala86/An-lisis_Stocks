@@ -103,13 +103,7 @@ def cash_ledger(trades):
         elif trade["type"] == "Venta":
             sale_cash += amount
         elif trade["type"] == "Compra":
-            requested = trade.get("dividend_funding")
-            if requested in (None, ""):
-                from_dividends = min(dividend_cash, amount)
-            else:
-                from_dividends = Decimal(str(requested))
-                if not from_dividends.is_finite() or from_dividends < 0 or from_dividends > min(dividend_cash, amount):
-                    raise ValueError("La reinversión supera el dividendo disponible o el importe de compra")
+            from_dividends = min(dividend_cash, amount)
             dividend_cash -= from_dividends
             remaining = amount - from_dividends
             from_sales = min(sale_cash, remaining)

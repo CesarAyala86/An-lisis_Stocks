@@ -18,8 +18,8 @@ class DividendFundingTests(unittest.TestCase):
         self.assertEqual(ledger["reinvested"], 10)
         self.assertEqual(ledger["dividend_cash"], 0)
         self.assertEqual(ledger["contributed"], 164)
-        self.assertEqual(ledger["funding"]["c"]["external"], "44")
-        self.assertEqual(ledger["flows"]["2025-06-01"], Decimal("-44"))
+        self.assertEqual(ledger["funding"]["c"]["external"], "40")
+        self.assertEqual(ledger["flows"]["2025-06-01"], Decimal("-40"))
 
     def test_unspent_dividends_are_part_of_terminal_cash(self):
         trades = [dict(date="2025-01-01", type="Compra", amount="100"),
@@ -36,10 +36,11 @@ class DividendFundingTests(unittest.TestCase):
             [dict(ticker="AAA", price="55", market_date="2026-01-01")], date(2026, 1, 1))
         self.assertAlmostEqual(result["rate"], .1, places=8)
 
-    def test_cannot_reinvest_unavailable_dividends(self):
+    def test_historical_manual_funding_does_not_override_dates(self):
         trades = [dict(date="2025-01-01", type="Compra", amount="100", dividend_funding="1")]
-        with self.assertRaises(ValueError):
-            portfolio.cash_ledger(trades)
+        ledger = portfolio.cash_ledger(trades)
+        self.assertEqual(ledger["contributed"], 100)
+        self.assertEqual(ledger["reinvested"], 0)
 
 
 if __name__ == "__main__":

@@ -131,19 +131,7 @@ def add_trade(connection, data, legacy=False):
     close = data.get("close", False)
     if type(close) is not bool or (close and kind != "Venta"):
         raise ValueError("Indicador de cierre inválido")
-    dividend_funding = data.get("dividend_funding") if not legacy else None
-    if dividend_funding not in (None, ""):
-        if kind != "Compra":
-            raise ValueError("Solo las compras admiten reinversión de dividendos")
-        try:
-            value = portfolio.Decimal(str(dividend_funding))
-            if not value.is_finite() or value < 0 or value > portfolio.Decimal(amount):
-                raise ValueError()
-        except (ValueError, ArithmeticError):
-            raise ValueError("Importe de reinversión inválido") from None
-        dividend_funding = str(value)
-    else:
-        dividend_funding = None
+    dividend_funding = None
     identifier = str(data.get("id") or uuid.uuid4()) if legacy else str(uuid.uuid4())
     connection.execute("""
         INSERT INTO trades(id,date,ticker,type,amount,price,close,fee,quantity,dividend_funding)
@@ -210,6 +198,8 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, KeyError):
                 return self.send(503, {"error": "La publicación aprobada no supera la verificación"})
         path = urlparse(self.path).path
+        if path == "/brand.svg":
+            return self.send(200, (STATIC / f"brand-{self.server.mode}.svg").read_bytes(), "image/svg+xml")
         files = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                  "/style.css": ("style.css", "text/css; charset=utf-8")}
@@ -237,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "performance": portfolio.performance(trades),
                                        "studies": db.studies(connection), "methods": db.methods(connection),
                                        "quotes": quotes, "online_quotes": online_quotes, "annualized": annualized,
-                                       "cash": portfolio.cash_summary(ledger), "funding": ledger["funding"],
+                                       "cash": portfolio.cash_summary(ledger),
                                        "market_configured": bool(market_data.read_key(self.server.database)),
                                        "governance": governance})
         if path == "/api/backup":

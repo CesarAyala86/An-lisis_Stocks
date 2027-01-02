@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Seguimiento a Acciones</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/brand.svg" type="image/svg+xml">
   <script src="/app.js" defer></script>
 </head>
 <body>
 <header>
-  <div class="heading"><h1>Seguimiento a Acciones</h1><span id="app-version" class="version" aria-label="Versión del aplicativo">Versión —</span><span id="release-status" class="version">Cargando</span></div>
-  <p>Portafolio en USD · Investigación financiera</p>
+  <div class="header-text">
+    <div class="heading"><h1>Seguimiento a Acciones</h1><span id="app-version" class="version" aria-label="Versión del aplicativo">Versión —</span><span id="release-status" class="version">Cargando</span></div>
+    <p>Portafolio en USD · Investigación financiera</p>
+  </div>
+  <img class="header-brand" src="/brand.svg" alt="CAAF, seguimiento financiero" width="72" height="72">
 </header>
 <nav id="navigation"></nav>
 <main>
@@ -32,9 +36,6 @@
           <label><span id="amount-label">Importe calculado</span><input name="amount" type="number" min="0.000000000001" step="any" required></label>
           <p id="trade-calculation" class="muted" aria-live="polite"></p>
         </div>
-        <label id="dividend-funding-label">Dividendos usados en esta compra
-          <input name="dividend_funding" type="number" min="0" step="any" placeholder="Automático">
-        </label>
         <label id="close-option" hidden><input name="close" type="checkbox"> Cerrar posición completa</label>
         <p class="muted">Las ventas parciales requieren precios de ejecución conocidos. Los movimientos quedan en el historial.</p>
         <button>Guardar movimiento</button>
@@ -43,7 +44,7 @@
     <div class="card">
       <h3>Registrar dividendo recibido</h3>
       <form id="dividend-form">
-        <div class="fields trade-fields">
+        <div class="fields dividend-fields">
           <label><span>Acción</span><select name="ticker" id="dividend-ticker" required></select></label>
           <label><span>Fecha de pago</span><input name="date" type="date" required></label>
           <label><span>Valor recibido</span><input name="amount" type="number" min="0.000000000001" step="any" required></label>
@@ -71,7 +72,7 @@
       <p id="unrealized" class="quote-summary"></p>
       <div class="scroll"><table><thead><tr><th>Ticker</th><th>Acciones</th><th>Compra promedio</th><th>Invertido</th><th>Precio en línea</th><th>Valor actual</th><th>Ganancia / pérdida</th><th>Fecha mercado</th><th>Peso mercado</th></tr></thead><tbody id="positions"></tbody></table></div>
     </div>
-    <div class="card"><h3>Movimientos históricos</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe</th><th>Precio</th><th>Acciones</th><th>Origen de compra</th><th>Estado</th></tr></thead><tbody id="trades"></tbody></table></div></div>
+    <div class="card"><h3>Movimientos históricos</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe</th><th>Precio</th><th>Acciones</th><th>Estado</th></tr></thead><tbody id="trades"></tbody></table></div></div>
   </section>
   <section id="research" hidden>
     <h2>Revisión de acciones</h2>

@@ -143,10 +143,7 @@ function renderPortfolio() {
   [...state.trades].reverse().forEach(trade => {
     const row = document.createElement('tr');
     const quantity = trade.quantity ?? (['Compra', 'Venta'].includes(trade.type) && trade.price ? Number(trade.amount) / Number(trade.price) : null);
-    const funding = state.funding?.[trade.id];
-    const origin = trade.type === 'Compra' && funding
-      ? 'Dividendos ' + money(funding.dividends) + ' · Ventas ' + money(funding.sales) + ' · Aporte ' + money(funding.external) : '—';
-    [trade.date, trade.ticker, trade.type, trade.type === 'Desdoblamiento' ? trade.amount + '×' : money(trade.amount), unitPrice(trade.price), quantityText(quantity), origin]
+    [trade.date, trade.ticker, trade.type, trade.type === 'Desdoblamiento' ? trade.amount + '×' : money(trade.amount), unitPrice(trade.price), quantityText(quantity)]
       .forEach(value => row.append(node('td', value)));
     const cell = document.createElement('td');
     if (trade.void_date) cell.textContent = 'Anulado · ' + trade.void_reason;
@@ -262,9 +259,6 @@ function updateTradeCalculation() {
   const quantity = form.elements.quantity;
   const amount = form.elements.amount;
   const price = form.elements.price;
-  $('dividend-funding-label').hidden = !purchase;
-  form.elements.dividend_funding.disabled = !purchase;
-  if (!purchase) form.elements.dividend_funding.value = '';
   quantity.disabled = corporate;
   price.disabled = corporate;
   if (corporate) { quantity.value = ''; price.value = ''; }
@@ -404,7 +398,6 @@ $('trade-form').onsubmit = async event => {
   data.close = data.type === 'Venta' && form.elements.close.checked;
   data.price ||= null;
   data.quantity ||= null;
-  if (data.dividend_funding === '') data.dividend_funding = null;
   if (data.quantity) data.amount = null;
   try {
     await post('/api/trades', data);
