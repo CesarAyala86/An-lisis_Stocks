@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from . import db, portfolio
+from . import db, portfolio, instruments
 
 
 def key_path(database):
@@ -46,7 +46,8 @@ class RateLimitError(ValueError):
 
 
 def fetch_quote(ticker, key):
-    query = urlencode({"function": "GLOBAL_QUOTE", "symbol": ticker, "apikey": key})
+    provider = instruments.provider_symbol(ticker)
+    query = urlencode({"function": "GLOBAL_QUOTE", "symbol": provider, "apikey": key})
     try:
         with urlopen("https://www.alphavantage.co/query?" + query, timeout=12) as response:
             payload = json.loads(response.read(100_000))
@@ -64,7 +65,7 @@ def fetch_quote(ticker, key):
     quote = payload.get("Global Quote", {})
     if not quote:
         raise ValueError("Alpha Vantage no devolvió un precio para este ticker")
-    if quote.get("01. symbol", "").upper() != ticker:
+    if quote.get("01. symbol", "").upper() != provider:
         raise ValueError("El símbolo devuelto no coincide")
     price = portfolio.positive(quote.get("05. price"), "Precio")
     try:

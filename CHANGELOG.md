@@ -3,6 +3,7 @@
 ## En desarrollo — 0.4.3
 
 - Filtrar movimientos históricos por compras, ventas y dividendos.
+- Incorporar ETF y trusts al catálogo del portafolio, excluyéndolos de los estudios de acciones.
 
 ## En desarrollo — 0.4.2
 

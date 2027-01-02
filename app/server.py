@@ -13,13 +13,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import db, portfolio, research, releases, market_data
+from . import db, portfolio, research, releases, market_data, instruments
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).parent / "static"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-CATALOG = json.loads((ROOT / "constituyentes.js").read_text(encoding="utf-8")
+STOCKS = json.loads((ROOT / "constituyentes.js").read_text(encoding="utf-8")
                      .removeprefix("const constituents = ").strip().removesuffix(";"))
+CATALOG = {**STOCKS, **{symbol: fund["name"] for symbol, fund in instruments.FUNDS.items()}}
 TOKEN = secrets.token_urlsafe(32)
 
 def local_today():
@@ -92,13 +93,13 @@ def ticker(value):
     value = str(value).strip().upper()
     if not re.fullmatch(r"[A-Z0-9.^=/-]{1,20}", value):
         raise ValueError("Ticker inválido")
-    return value
+    return instruments.canonical(value)
 
 
 def add_trade(connection, data, legacy=False):
     symbol = ticker(data.get("ticker", ""))
     if not legacy and symbol not in CATALOG:
-        raise ValueError("Ticker fuera del catálogo local S&P 500")
+        raise ValueError("Ticker fuera del catálogo local de instrumentos")
     day = date.fromisoformat(data.get("date", "")).isoformat()
     if date.fromisoformat(day) > local_today():
         raise ValueError("La fecha del movimiento no puede ser futura")
@@ -223,7 +224,9 @@ class Handler(BaseHTTPRequestHandler):
                 governance = self.server.release_status()
                 quotes = [dict(row) for row in connection.execute(
                     "SELECT * FROM quotes WHERE verified = 1 ORDER BY date DESC, rowid DESC")]
-                return self.send(200, {"version": VERSION, "token": TOKEN, "catalog": CATALOG, "chapters": research.CHAPTERS,
+                return self.send(200, {"version": VERSION, "token": TOKEN, "catalog": CATALOG,
+                                       "stock_catalog": STOCKS, "instrument_aliases": instruments.ALIASES,
+                                       "funds": instruments.FUNDS, "chapters": research.CHAPTERS,
                                        "trades": db.trade_history(connection), "positions": positions,
                                        "performance": portfolio.performance(trades),
                                        "studies": db.studies(connection), "methods": db.methods(connection),

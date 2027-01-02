@@ -18,6 +18,10 @@ const quantityText = value => value == null || value === '' ? '—' :
   Number(value).toLocaleString('en-US', {maximumFractionDigits: 6, useGrouping: false});
 const unitPrice = money;
 const symbol = value => value.trim().toUpperCase();
+const instrumentSymbol = value => {
+  const ticker = symbol(value);
+  return state?.instrument_aliases?.[ticker] || ticker;
+};
 const today = () => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'
 }).formatToParts(new Date()).reduce((parts, part) => {
@@ -168,7 +172,16 @@ function renderTrades() {
 $('trade-type-filter').onchange = () => { if (state) renderTrades(); };
 function renderStudies() {
   if (!state) return;
-  const ticker = symbol($('research-ticker').value);
+  const ticker = instrumentSymbol($('research-ticker').value);
+  const isFund = Boolean(state.funds?.[ticker]);
+  $('study-form').hidden = isFund;
+  $('research-ticker').setCustomValidity(isFund ? 'Este instrumento se sigue en el portafolio' : '');
+  if (isFund) {
+    $('chapter-title').textContent = 'Instrumento de portafolio';
+    $('references').replaceChildren();
+    $('study-history').replaceChildren(node('p', 'Los fondos y trusts se siguen en el portafolio.'));
+    return;
+  }
   $('chapter-title').textContent = state.chapters[chapter];
   document.querySelectorAll('#chapters button').forEach(button => {
     button.classList.toggle('active', button.dataset.id === chapter);
@@ -286,7 +299,7 @@ function updateTradeCalculation() {
 }
 function updateTicker() {
   const form = $('trade-form');
-  const ticker = symbol(form.elements.ticker.value);
+  const ticker = instrumentSymbol(form.elements.ticker.value);
   $('company').value = state?.catalog[ticker] || '';
   form.elements.ticker.setCustomValidity(ticker && !state?.catalog[ticker] ? 'Ticker fuera del catálogo' : '');
   $('close-option').hidden = form.elements.type.value !== 'Venta';
@@ -295,10 +308,16 @@ function updateTicker() {
 }
 function render() {
   $('catalog').replaceChildren();
+  $('stock-catalog').replaceChildren();
   Object.entries(state.catalog).forEach(([ticker, company]) => {
     const option = node('option', company);
     option.value = ticker;
     $('catalog').append(option);
+  });
+  Object.entries(state.stock_catalog).forEach(([ticker, company]) => {
+    const option = node('option', company);
+    option.value = ticker;
+    $('stock-catalog').append(option);
   });
   renderNavigation();
   renderPortfolio();

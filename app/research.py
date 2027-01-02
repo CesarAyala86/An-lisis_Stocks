@@ -4,7 +4,7 @@ import re
 import uuid
 from datetime import date
 
-from . import db
+from . import db, instruments
 
 CHAPTERS = {
     "valoracion": "Valoración fundamental",
@@ -16,6 +16,8 @@ CHAPTERS = {
 
 def create(connection, payload, legacy_id=None, require_method=False):
     ticker = str(payload.get("ticker", "")).strip().upper()
+    if not legacy_id and instruments.canonical(ticker) in instruments.FUNDS:
+        raise ValueError("Los fondos y trusts se siguen en el portafolio y no admiten valoración de acciones")
     chapter = payload.get("chapter")
     if not ticker or chapter not in CHAPTERS:
         raise ValueError("Ticker o capítulo inválido")
