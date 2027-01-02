@@ -17,7 +17,11 @@ class ApplicationTests(unittest.TestCase):
         self.directory.cleanup()
 
     def trade(self, kind, amount, price=None, close=False, day="2026-01-01"):
-        return dict(ticker="AAPL", date=day, type=kind, amount=amount, price=price, close=close)
+        from decimal import Decimal
+        data = dict(ticker="AAPL", date=day, type=kind, amount=amount, price=price, close=close)
+        if kind == "Compra" and price:
+            data["quantity"] = str(Decimal(str(amount)) / Decimal(str(price)))
+        return data
 
     def test_partial_and_full_close_preserve_history(self):
         with db.connect(self.path) as connection:
@@ -56,7 +60,7 @@ class ApplicationTests(unittest.TestCase):
 
     def test_unknown_purchase_price_has_no_average_cost(self):
         with db.connect(self.path) as connection:
-            add_trade(connection, self.trade("Compra", 400))
+            add_trade(connection, dict(self.trade("Compra", 400), id="legacy"), legacy=True)
             self.assertIsNone(portfolio.positions(db.trades(connection))[0]["average_cost"])
 
     def test_migration_preserves_existing_trade(self):
@@ -72,6 +76,13 @@ class ApplicationTests(unittest.TestCase):
             trade = db.trades(connection)[0]
             self.assertEqual((trade["amount"], trade["price"], trade["quantity"]), ("25", "10", None))
             self.assertEqual(str(portfolio.positions([trade])[0]["quantity"]), "2.5")
+
+    def test_new_purchases_require_quantity_and_price(self):
+        for fields in (dict(amount="400", price="10"), dict(quantity="2", amount="20"),
+                       dict(amount="400")):
+            with self.assertRaises(ValueError):
+                with db.connect(self.path) as connection:
+                    add_trade(connection, dict(ticker="AAPL", date="2026-01-01", type="Compra", **fields))
 
     def test_quantity_requires_price_and_consistent_amount(self):
         for payload in (dict(quantity="0.5", price=None, amount=None),
@@ -91,7 +102,7 @@ class ApplicationTests(unittest.TestCase):
 
     def test_unknown_price_requires_full_close(self):
         with db.connect(self.path) as connection:
-            add_trade(connection, self.trade("Compra", 400))
+            add_trade(connection, dict(self.trade("Compra", 400), id="legacy"), legacy=True)
         with self.assertRaises(ValueError):
             with db.connect(self.path) as connection:
                 add_trade(connection, self.trade("Venta", 100, 12))

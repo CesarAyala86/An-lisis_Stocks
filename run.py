@@ -53,7 +53,8 @@ def main():
                "--database", str(PRIVATE / "produccion.sqlite3"),
                "--governance", str(PRIVATE / "seguimiento.sqlite3")]
     print(f"Producción v{manifest['version']} · {manifest['commit'][:12]}", flush=True)
-    return subprocess.call(command, cwd=snapshot, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    os.chdir(snapshot)
+    os.execve(sys.executable, command, {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## En desarrollo — 0.4.2
+
+- Exigir cantidad y precio unitario en nuevas compras y calcular el importe.
+- Incorporar un lanzador de macOS para iniciar la última publicación instalada.
+
 ## En desarrollo — 0.4.1
 
 - Mostrar cantidad de acciones y precio promedio de compra por posición abierta.

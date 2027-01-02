@@ -18,6 +18,15 @@ python3 run.py production
 
 Abre http://127.0.0.1:8765. Producción requiere una publicación aprobada. Ambos servidores pueden ejecutarse simultáneamente en terminales distintas. Ctrl+C detiene cada servidor.
 
+## Abrir producción en macOS
+
+El lanzador `Seguimiento Acciones.app` se coloca junto a la carpeta `desarrollo`.
+Al abrirlo verifica la última versión instalada mediante el flujo de producción y abre el navegador.
+El menú **Acciones** permite abrir la página o cerrar el servidor. Se requiere conexión y acceso al repositorio GitHub.
+Si el puerto 8765 está ocupado, detén la instancia anterior antes de abrir el lanzador.
+
+Para construir el lanzador desde una versión aprobada del código, ejecuta `sh scripts/construir_lanzador_macos.sh` desde desarrollo. Requiere las herramientas de línea de comandos de Apple. El script evita sobrescribir un lanzador existente. El paquete generado es específico de la arquitectura del Mac donde se compila.
+
 ## Aprobar y publicar
 
 GitHub es la fuente oficial. Los cambios de código pasan por un PR a main con pruebas satisfactorias. César revisa y fusiona manualmente. La regla exige PR y pruebas, aunque no restringe la fusión a una identidad concreta.
@@ -40,7 +49,7 @@ Para conservar las fichas de metodología aprobadas en Git, ejecuta `python3 scr
 
 ## Datos
 
-Desarrollo utiliza datos/privados/seguimiento.sqlite3 y producción datos/privados/produccion.sqlite3. Las cotizaciones requieren fuente y aprobación del estudio de mercado para alimentar el portafolio. En compras y ventas puedes ingresar cantidad fraccionaria y precio unitario para calcular el importe, o importe y precio para calcular la cantidad. Los movimientos anteriores se conservan sin reescritura. Los movimientos anulados permanecen en el historial. Las compras sin precio unitario requieren corrección para calcular cantidades.
+Desarrollo utiliza datos/privados/seguimiento.sqlite3 y producción datos/privados/produccion.sqlite3. Las cotizaciones requieren fuente y aprobación del estudio de mercado para alimentar el portafolio. En nuevas compras debes ingresar cantidad fraccionaria y precio unitario. El importe se calcula automáticamente. En ventas puedes ingresar cantidad y precio o importe y precio. Los movimientos anteriores se conservan sin reescritura. Los movimientos anulados permanecen en el historial. Las compras sin precio unitario requieren corrección para calcular cantidades.
 
 Descarga respaldos SQLite desde Repositorio. Para verificar y recuperar una copia a un archivo nuevo:
 

@@ -107,6 +107,8 @@ def add_trade(connection, data, legacy=False):
         if kind not in ("Compra", "Venta") or price is None:
             raise ValueError("La cantidad de acciones requiere compra o venta y precio unitario")
         quantity = portfolio.positive(raw_quantity, "Cantidad")
+    if not legacy and kind == "Compra" and (quantity is None or price is None):
+        raise ValueError("Toda compra requiere cantidad de acciones y precio unitario")
     amount = data.get("amount")
     if quantity is not None:
         calculated = quantity * portfolio.positive(price, "Precio")

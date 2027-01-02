@@ -242,7 +242,9 @@ function updateTradeCalculation() {
   quantity.disabled = corporate;
   price.disabled = corporate;
   if (corporate) { quantity.value = ''; price.value = ''; }
-  const byQuantity = !corporate && quantity.value !== '';
+  const purchase = form.elements.type.value === 'Compra';
+  const byQuantity = !corporate && (purchase || quantity.value !== '');
+  quantity.required = purchase;
   amount.readOnly = byQuantity;
   amount.required = !byQuantity;
   price.required = byQuantity;
@@ -250,9 +252,10 @@ function updateTradeCalculation() {
     amount.value = Number(quantity.value) > 0 && Number(price.value) > 0
       ? String(Number(quantity.value) * Number(price.value)) : '';
   }
-  $('trade-calculation').textContent = !corporate && Number(price.value) > 0 && Number(amount.value) > 0
-    ? 'Acciones calculadas · ' + quantityText(byQuantity ? quantity.value : Number(amount.value) / Number(price.value))
-    : '';
+  $('trade-calculation').textContent = byQuantity
+    ? 'El importe se calcula con cantidad × precio unitario.'
+    : !corporate && Number(price.value) > 0 && Number(amount.value) > 0
+      ? 'Acciones calculadas · ' + quantityText(Number(amount.value) / Number(price.value)) : '';
 }
 function updateTicker() {
   const form = $('trade-form');
