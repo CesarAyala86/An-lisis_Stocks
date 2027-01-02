@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## En desarrollo — 0.4.1
+
+- Mostrar cantidad de acciones y precio promedio de compra por posición abierta.
+- Calcular el coste promedio sobre las acciones restantes e indicar los datos desconocidos.
+
 ## En desarrollo — 0.4.0
 
 - Instalar versiones etiquetadas en GitHub y verificar su commit antes de iniciar producción.

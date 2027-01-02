@@ -68,8 +68,11 @@ def calculate(trades):
             realized += amount - Decimal(trade.get("fee", "0")) - allocated_cost
         else:
             raise ValueError("Tipo de movimiento inválido")
-    return ([p for p in result.values() if p["cost"] > 0],
-            {"realized": str(realized), "dividends": str(dividends)})
+    open_positions = [p for p in result.values() if p["cost"] > 0]
+    for position in open_positions:
+        quantity = position["quantity"]
+        position["average_cost"] = position["cost"] / quantity if quantity else None
+    return (open_positions, {"realized": str(realized), "dividends": str(dividends)})
 
 
 def positions(trades):
