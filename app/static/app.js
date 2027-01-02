@@ -102,23 +102,33 @@ function tableRow(root, values) {
 function renderPortfolio() {
   $('performance').textContent = 'Resultado realizado ' + money(state.performance.realized) +
     ' · Dividendos ' + money(state.performance.dividends);
-  const prices = {};
-  state.quotes.forEach(quote => { prices[quote.ticker] ??= quote; });
-  const values = state.positions.map(position => ({
-    ...position,
-    market: prices[position.ticker]?.price,
-    value: position.quantity != null && prices[position.ticker] != null
-      ? Number(position.quantity) * Number(prices[position.ticker].price) : null
-  }));
-  const complete = values.every(position => position.value != null);
+  const prices = Object.fromEntries(state.online_quotes.map(quote => [quote.ticker, quote]));
+  const values = state.positions.map(position => {
+    const quote = prices[position.ticker];
+    const value = position.quantity != null && quote ? Number(position.quantity) * Number(quote.price) : null;
+    return {...position, quote, value, pnl: value == null ? null : value - Number(position.cost)};
+  });
+  const complete = values.length > 0 && values.every(position => position.value != null);
   const total = values.reduce((sum, position) => sum + (position.value ?? 0), 0);
+  const pnl = values.reduce((sum, position) => sum + (position.pnl ?? 0), 0);
+  $('unrealized').textContent = complete
+    ? 'Valor de mercado ' + money(total) + ' · Ganancia / pérdida no realizada ' + money(pnl)
+    : 'Actualiza los precios para calcular el resultado completo.';
   $('positions').replaceChildren();
-  values.forEach(position => tableRow($('positions'), [
-    position.ticker, position.quantity == null ? '—' : quantityText(position.quantity),
-    unitPrice(position.average_cost), money(position.cost), position.market ? money(position.market) + ' · ' + prices[position.ticker].date + ' · ' + prices[position.ticker].source +
-      (Date.parse(currentDay()) - Date.parse(prices[position.ticker].date) > 7 * 86400000 ? ' · Antiguo' : '') : '—', money(position.value),
-    complete && total ? (100 * position.value / total).toFixed(2) + '%' : '—'
-  ]));
+  const quoteTime = timestamp => timestamp ? new Intl.DateTimeFormat('es-CO', {
+    timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short'
+  }).format(new Date(timestamp)) : '—';
+  values.forEach(position => {
+    const row = document.createElement('tr');
+    [position.ticker, quantityText(position.quantity), unitPrice(position.average_cost), money(position.cost),
+     unitPrice(position.quote?.price), money(position.value), money(position.pnl),
+     position.quote?.market_date || '—', quoteTime(position.quote?.fetched_at),
+     complete && total ? (100 * position.value / total).toFixed(2) + '%' : '—']
+      .forEach(value => row.append(node('td', value)));
+    if (position.pnl != null) row.children[6].className = position.pnl >= 0 ? 'gain' : 'loss';
+    if (position.quote) row.children[8].title = position.quote.source;
+    $('positions').append(row);
+  });
   $('trades').replaceChildren();
   [...state.trades].reverse().forEach(trade => {
     const row = document.createElement('tr');
@@ -245,6 +255,7 @@ function updateTradeCalculation() {
   const purchase = form.elements.type.value === 'Compra';
   const byQuantity = !corporate && (purchase || quantity.value !== '');
   quantity.required = purchase;
+  $('amount-label').textContent = byQuantity ? 'Importe calculado USD' : corporate ? 'Importe USD o factor' : 'Importe USD';
   amount.readOnly = byQuantity;
   amount.required = !byQuantity;
   price.required = byQuantity;
@@ -279,6 +290,45 @@ function render() {
   renderStudies();
   updateTicker();
 }
+$('quote-settings').open = false;
+$('quote-key-form').onsubmit = async event => {
+  event.preventDefault();
+  const key = $('quote-key').value;
+  try {
+    const response = await fetch('/api/market-key', {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Local-Token': state.token},
+      body: JSON.stringify({key})
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || 'No se pudo guardar la clave');
+    $('quote-key').value = '';
+    $('quote-settings').open = false;
+    $('quote-status').textContent = 'Clave guardada localmente.';
+    await load();
+  } catch (error) { $('quote-status').textContent = error.message; }
+};
+$('refresh-prices').onclick = async () => {
+  if (!state.market_configured) {
+    $('quote-settings').open = true;
+    $('quote-status').textContent = 'Configura la clave antes de consultar.';
+    return;
+  }
+  const button = $('refresh-prices');
+  button.disabled = true;
+  $('quote-status').textContent = 'Consultando precios…';
+  try {
+    const response = await fetch('/api/market-refresh', {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Local-Token': state.token},
+      body: '{}'
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || 'No se pudo consultar');
+    await load();
+    const errors = result.errors.map(item => item.ticker + ': ' + item.error).join(' · ');
+    $('quote-status').textContent = result.updated + ' precios actualizados.' + (errors ? ' ' + errors : '');
+  } catch (error) { $('quote-status').textContent = error.message; }
+  finally { button.disabled = false; }
+};
 $('trade-form').elements.ticker.oninput = updateTicker;
 $('trade-form').elements.type.onchange = updateTicker;
 $('trade-form').elements.quantity.oninput = updateTradeCalculation;

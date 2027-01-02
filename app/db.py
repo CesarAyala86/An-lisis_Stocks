@@ -73,7 +73,7 @@ def connect(path):
 def initialize(path):
     with connect(path) as connection:
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version > 3:
+        if version > 4:
             raise ValueError("La base de datos requiere una versión más reciente")
         if version == 0:
             connection.executescript(SCHEMA)
@@ -85,6 +85,13 @@ def initialize(path):
             with connection:
                 connection.execute("ALTER TABLE trades ADD COLUMN quantity TEXT")
                 connection.execute("PRAGMA user_version = 3")
+            version = 3
+        if version == 3:
+            with connection:
+                connection.execute("""CREATE TABLE IF NOT EXISTS online_quotes (
+                    ticker TEXT PRIMARY KEY, price TEXT NOT NULL, market_date TEXT NOT NULL,
+                    fetched_at TEXT NOT NULL, source TEXT NOT NULL)""")
+                connection.execute("PRAGMA user_version = 4")
 
 
 def event(connection, action, reference):
@@ -126,3 +133,7 @@ def studies(connection):
         record["legacy_approval"] = bool(record["reviewer"] and not record["content"].get("method_id"))
         records.append(record)
     return records
+
+
+def online_quotes(connection):
+    return [dict(row) for row in connection.execute("SELECT * FROM online_quotes ORDER BY ticker")]

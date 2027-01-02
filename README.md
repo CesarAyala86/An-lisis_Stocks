@@ -51,6 +51,13 @@ Para conservar las fichas de metodología aprobadas en Git, ejecuta `python3 scr
 
 Desarrollo utiliza datos/privados/seguimiento.sqlite3 y producción datos/privados/produccion.sqlite3. Las cotizaciones requieren fuente y aprobación del estudio de mercado para alimentar el portafolio. En nuevas compras debes ingresar cantidad fraccionaria y precio unitario. El importe se calcula automáticamente. En ventas puedes ingresar cantidad y precio o importe y precio. Los movimientos anteriores se conservan sin reescritura. Los movimientos anulados permanecen en el historial. Las compras sin precio unitario requieren corrección para calcular cantidades.
 
+En Posiciones abiertas, configura una clave de Alpha Vantage y pulsa Buscar precios en línea.
+La clave se guarda localmente en datos/privados/alphavantage.key con permisos 0600, o puede
+configurarse mediante ALPHAVANTAGE_API_KEY. Desarrollo y producción comparten esta configuración.
+Solo se envían los tickers al proveedor. El plan estándar entrega precios de cierre y tiene
+límites de consultas. La fecha de mercado y la hora de consulta se muestran por separado.
+Las comisiones históricas se conservan en los registros importados, pero se excluyen de los cálculos.
+
 Descarga respaldos SQLite desde Repositorio. Para verificar y recuperar una copia a un archivo nuevo:
 
 ```sh

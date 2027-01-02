@@ -2,6 +2,10 @@
 
 ## En desarrollo — 0.4.2
 
+- Alinear los campos del portafolio y separar el importe calculado.
+- Consultar precios de Alpha Vantage bajo demanda y mostrar resultados no realizados.
+- Excluir comisiones de los cálculos del portafolio.
+
 - Exigir cantidad y precio unitario en nuevas compras y calcular el importe.
 - Incorporar un lanzador de macOS para iniciar la última publicación instalada.
 

@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import db, portfolio, research, releases
+from . import db, portfolio, research, releases, market_data
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).parent / "static"
@@ -211,7 +211,9 @@ class Handler(BaseHTTPRequestHandler):
                                        "trades": db.trade_history(connection), "positions": positions,
                                        "performance": portfolio.performance(trades),
                                        "studies": db.studies(connection), "methods": db.methods(connection),
-                                       "quotes": quotes, "governance": governance})
+                                       "quotes": quotes, "online_quotes": db.online_quotes(connection),
+                                       "market_configured": bool(market_data.read_key(self.server.database)),
+                                       "governance": governance})
         if path == "/api/backup":
             with tempfile.TemporaryDirectory() as directory:
                 target = Path(directory) / "seguimiento.sqlite3"
@@ -236,6 +238,13 @@ class Handler(BaseHTTPRequestHandler):
             path = urlparse(self.path).path
             self.server.sync_methods()
             governance = self.server.release_status()
+            if path == "/api/market-key":
+                market_data.save_key(self.server.database, data.get("key", ""))
+                return self.send(200, {"ok": True})
+            if path == "/api/market-refresh":
+                with db.connect(self.server.database) as connection:
+                    tickers = [p["ticker"] for p in portfolio.positions(db.trades(connection))]
+                return self.send(200, market_data.refresh(self.server.database, tickers))
             if path == "/api/publish":
                 if self.server.mode != "development":
                     raise ValueError("Solo desarrollo puede publicar código")

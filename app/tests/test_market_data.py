@@ -1,0 +1,60 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app import db, market_data, portfolio
+
+
+class MarketDataTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.database = Path(self.temp.name) / "test.sqlite3"
+        db.initialize(self.database)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_key_permissions_and_cache(self):
+        market_data.save_key(self.database, "TESTKEY123")
+        self.assertEqual(os.stat(market_data.key_path(self.database)).st_mode & 0o777, 0o600)
+        quote = dict(ticker="AAPL", price="100.25", market_date="2026-01-02",
+                     fetched_at=db.timestamp(), source="Alpha Vantage")
+        with patch.object(market_data, "fetch_quote", return_value=quote):
+            self.assertEqual(market_data.refresh(self.database, ["AAPL"])["updated"], 1)
+        with db.connect(self.database) as connection:
+            self.assertEqual(db.online_quotes(connection)[0]["price"], "100.25")
+
+    def test_provider_error_preserves_previous_quote(self):
+        market_data.save_key(self.database, "TESTKEY123")
+        with patch.object(market_data, "fetch_quote", side_effect=ValueError("Sin datos")):
+            result = market_data.refresh(self.database, ["AAPL"])
+        self.assertEqual(result["updated"], 0)
+        self.assertEqual(result["errors"][0]["ticker"], "AAPL")
+
+    def test_quote_response_validated(self):
+        from io import BytesIO
+        payload = {"Global Quote": {"01. symbol": "AAPL", "05. price": "123.45",
+                                    "07. latest trading day": "2026-01-02"}}
+        with patch.object(market_data, "urlopen", return_value=BytesIO(json.dumps(payload).encode())):
+            quote = market_data.fetch_quote("AAPL", "TESTKEY123")
+        self.assertEqual(quote["price"], "123.45")
+        self.assertEqual(quote["market_date"], "2026-01-02")
+
+    def test_commissions_excluded_from_calculations(self):
+        trades = [
+            dict(ticker="AAPL", sequence=1, date="2026-01-01", type="Compra",
+                 amount="100", price="10", quantity="10", fee="5"),
+            dict(ticker="AAPL", sequence=2, date="2026-01-02", type="Venta",
+                 amount="60", price="12", quantity="5", fee="3")
+        ]
+        positions, performance = portfolio.calculate(trades)
+        self.assertEqual(positions[0]["cost"], 50)
+        self.assertEqual(positions[0]["average_cost"], 10)
+        self.assertEqual(performance["realized"], "10")
+
+
+if __name__ == "__main__":
+    unittest.main()

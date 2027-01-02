@@ -35,9 +35,9 @@ def calculate(trades):
             if trade["type"] == "Desdoblamiento" and position["quantity"] is not None:
                 position["quantity"] *= amount
             elif trade["type"] == "Dividendo":
-                dividends += amount - Decimal(trade.get("fee", "0"))
+                dividends += amount
         elif trade["type"] == "Compra":
-            position["cost"] += amount + Decimal(str(trade.get("fee", 0)))
+            position["cost"] += amount
             if position["quantity"] is None or quantity is None:
                 position["quantity"] = None
             else:
@@ -65,7 +65,7 @@ def calculate(trades):
                 if position["quantity"] <= tolerance:
                     position.update(quantity=Decimal(0), cost=Decimal(0))
             allocated_cost = previous_cost - position["cost"]
-            realized += amount - Decimal(trade.get("fee", "0")) - allocated_cost
+            realized += amount - allocated_cost
         else:
             raise ValueError("Tipo de movimiento inválido")
     open_positions = [p for p in result.values() if p["cost"] > 0]
