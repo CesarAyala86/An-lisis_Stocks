@@ -23,7 +23,7 @@
         <div class="fields trade-fields">
           <label><span>Ticker</span><input name="ticker" list="catalog" required autocomplete="off"></label>
           <label><span>Empresa</span><input id="company" readonly></label>
-          <label><span>Tipo</span><select name="type"><option>Compra</option><option>Venta</option><option>Dividendo</option><option>Desdoblamiento</option></select></label>
+          <label><span>Tipo</span><select name="type"><option>Compra</option><option>Venta</option><option>Desdoblamiento</option></select></label>
           <label><span>Fecha</span><input name="date" type="date" required></label>
           <label><span>Cantidad de acciones</span><input name="quantity" type="number" min="0.000000000001" step="any"></label>
           <label><span>Precio unitario</span><input name="price" type="number" min="0.000000000001" step="any"></label>
@@ -32,17 +32,30 @@
           <label><span id="amount-label">Importe calculado</span><input name="amount" type="number" min="0.000000000001" step="any" required></label>
           <p id="trade-calculation" class="muted" aria-live="polite"></p>
         </div>
+        <label id="dividend-funding-label">Dividendos usados en esta compra
+          <input name="dividend_funding" type="number" min="0" step="any" placeholder="Automático">
+        </label>
         <label id="close-option" hidden><input name="close" type="checkbox"> Cerrar posición completa</label>
         <p class="muted">Las ventas parciales requieren precios de ejecución conocidos. Los movimientos quedan en el historial.</p>
         <button>Guardar movimiento</button>
       </form>
     </div>
     <div class="card">
+      <h3>Registrar dividendo recibido</h3>
+      <form id="dividend-form">
+        <div class="fields trade-fields">
+          <label><span>Acción</span><select name="ticker" id="dividend-ticker" required></select></label>
+          <label><span>Fecha de pago</span><input name="date" type="date" required></label>
+          <label><span>Valor recibido</span><input name="amount" type="number" min="0.000000000001" step="any" required></label>
+        </div>
+        <button>Guardar dividendo</button>
+      </form>
+    </div>
+    <div class="card">
       <h3>Posiciones abiertas</h3>
       <p id="performance"></p>
       <p id="annualized" class="quote-summary"></p>
-      <p class="muted">Tasa anual ponderada por dinero con fechas de compras, ventas y dividendos, y el valor de mercado de las posiciones abiertas. Se calcula a la fecha de hoy.</p>
-      <p class="muted">Valores en USD.</p>
+      <p id="cash-summary"></p>
       <div class="quote-controls">
         <button id="refresh-prices" type="button">Buscar precios en línea</button>
         <span id="quote-status" class="muted" role="status" aria-live="polite"></span>
@@ -57,9 +70,8 @@
       </details>
       <p id="unrealized" class="quote-summary"></p>
       <div class="scroll"><table><thead><tr><th>Ticker</th><th>Acciones</th><th>Compra promedio</th><th>Invertido</th><th>Precio en línea</th><th>Valor actual</th><th>Ganancia / pérdida</th><th>Fecha mercado</th><th>Peso mercado</th></tr></thead><tbody id="positions"></tbody></table></div>
-      <p class="muted">El promedio usa el coste de las acciones restantes. Los cálculos excluyen comisiones. El peso de mercado es el valor de cada posición dividido por el valor de mercado total y requiere precios para todas las posiciones.</p>
     </div>
-    <div class="card"><h3>Movimientos históricos</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe</th><th>Precio</th><th>Acciones</th><th>Estado</th></tr></thead><tbody id="trades"></tbody></table></div></div>
+    <div class="card"><h3>Movimientos históricos</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe</th><th>Precio</th><th>Acciones</th><th>Origen de compra</th><th>Estado</th></tr></thead><tbody id="trades"></tbody></table></div></div>
   </section>
   <section id="research" hidden>
     <h2>Revisión de acciones</h2>

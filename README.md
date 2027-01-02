@@ -60,6 +60,15 @@ Solo se envían los tickers al proveedor. El plan estándar entrega precios de c
 límites de consultas. La fecha de mercado y la hora de consulta se muestran por separado.
 Las comisiones históricas se conservan en los registros importados, pero se excluyen de los cálculos.
 
+Los dividendos se registran por ticker, fecha de pago e importe. Permanecen en
+efectivo hasta una compra. En cada compra puedes indicar cuánto proviene de
+dividendos. Si dejas el campo vacío se usa primero el saldo disponible de
+dividendos, después el efectivo de ventas y finalmente un aporte externo.
+Los aportes externos se fechan en la compra cuando se requiere dinero adicional.
+El efectivo de ventas permanece en el portafolio. La tasa anualizada usa esos
+aportes externos y el valor final de acciones y efectivo. No se registran retiros
+externos en esta versión.
+
 Descarga respaldos SQLite desde Repositorio. Para verificar y recuperar una copia a un archivo nuevo:
 
 ```sh

@@ -2,6 +2,10 @@
 
 ## En desarrollo — 0.4.2
 
+- Registrar dividendos por acción y fecha, con reinversión y aportes externos diferenciados.
+- Calcular la tasa anualizada sobre aportes externos y el valor final incluido el efectivo.
+- Simplificar los textos del portafolio y mostrar importes con símbolo de dólar.
+
 - Alinear los campos del portafolio y separar el importe calculado.
 - Consultar precios de Alpha Vantage bajo demanda y mostrar resultados no realizados.
 - Excluir comisiones de los cálculos del portafolio.

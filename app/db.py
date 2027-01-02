@@ -73,7 +73,7 @@ def connect(path):
 def initialize(path):
     with connect(path) as connection:
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version > 4:
+        if version > 5:
             raise ValueError("La base de datos requiere una versión más reciente")
         if version == 0:
             connection.executescript(SCHEMA)
@@ -92,6 +92,11 @@ def initialize(path):
                     ticker TEXT PRIMARY KEY, price TEXT NOT NULL, market_date TEXT NOT NULL,
                     fetched_at TEXT NOT NULL, source TEXT NOT NULL)""")
                 connection.execute("PRAGMA user_version = 4")
+            version = 4
+        if version == 4:
+            with connection:
+                connection.execute("ALTER TABLE trades ADD COLUMN dividend_funding TEXT")
+                connection.execute("PRAGMA user_version = 5")
 
 
 def event(connection, action, reference):

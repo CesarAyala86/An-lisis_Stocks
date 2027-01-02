@@ -89,6 +89,47 @@ def performance(trades):
     return calculate(trades)[1]
 
 
+def cash_ledger(trades):
+    """Los dividendos y ventas quedan en efectivo hasta la siguiente compra."""
+    dividend_cash = sale_cash = contributed = received = reinvested = Decimal(0)
+    flows, funding = {}, {}
+    ordered = sorted(enumerate(trades), key=lambda item: (item[1]["date"], item[1].get("sequence", item[0])))
+    for _, trade in ordered:
+        amount = positive(trade["amount"], "Importe")
+        day = trade["date"]
+        if trade["type"] == "Dividendo":
+            dividend_cash += amount
+            received += amount
+        elif trade["type"] == "Venta":
+            sale_cash += amount
+        elif trade["type"] == "Compra":
+            requested = trade.get("dividend_funding")
+            if requested in (None, ""):
+                from_dividends = min(dividend_cash, amount)
+            else:
+                from_dividends = Decimal(str(requested))
+                if not from_dividends.is_finite() or from_dividends < 0 or from_dividends > min(dividend_cash, amount):
+                    raise ValueError("La reinversión supera el dividendo disponible o el importe de compra")
+            dividend_cash -= from_dividends
+            remaining = amount - from_dividends
+            from_sales = min(sale_cash, remaining)
+            sale_cash -= from_sales
+            external = remaining - from_sales
+            contributed += external
+            reinvested += from_dividends
+            if external:
+                flows[day] = flows.get(day, Decimal(0)) - external
+            if trade.get("id"):
+                funding[trade["id"]] = {"dividends": str(from_dividends), "sales": str(from_sales),
+                                        "external": str(external)}
+    return {"dividend_cash": dividend_cash, "sale_cash": sale_cash, "contributed": contributed,
+            "received": received, "reinvested": reinvested, "flows": flows, "funding": funding}
+
+
+def cash_summary(ledger):
+    return {key: str(ledger[key]) for key in ("dividend_cash", "sale_cash", "contributed", "received", "reinvested")}
+
+
 def annualized_return(trades, positions, quotes, as_of):
     """Tasa interna de retorno anual ponderada por dinero, base días/365."""
     import math
@@ -98,9 +139,10 @@ def annualized_return(trades, positions, quotes, as_of):
         return {"rate": None, "date": as_of.isoformat(), "reason": reason}
 
     by_ticker = {quote["ticker"]: quote for quote in quotes}
-    if not positions or not trades:
-        return unavailable("No hay posiciones abiertas")
-    terminal = Decimal(0)
+    if not trades:
+        return unavailable("No hay movimientos")
+    ledger = cash_ledger(trades)
+    terminal = ledger["dividend_cash"] + ledger["sale_cash"]
     for position in positions:
         quote = by_ticker.get(position["ticker"])
         if position["quantity"] is None or not quote:
@@ -109,14 +151,9 @@ def annualized_return(trades, positions, quotes, as_of):
             return unavailable("Hay precios posteriores a la fecha de valoración")
         terminal += position["quantity"] * positive(quote["price"], "Precio")
 
-    flows = {}
-    for trade in trades:
-        day = date.fromisoformat(trade["date"])
-        if day > as_of:
-            return unavailable("Hay movimientos posteriores a la valoración")
-        amount = positive(trade["amount"], "Importe")
-        flow = -amount if trade["type"] == "Compra" else amount if trade["type"] in ("Venta", "Dividendo") else Decimal(0)
-        flows[day] = flows.get(day, Decimal(0)) + flow
+    if any(date.fromisoformat(trade["date"]) > as_of for trade in trades):
+        return unavailable("Hay movimientos posteriores a la valoración")
+    flows = {date.fromisoformat(day): value for day, value in ledger["flows"].items()}
     flows[as_of] = flows.get(as_of, Decimal(0)) + terminal
     flows = {day: value for day, value in flows.items() if value}
     if len(flows) < 2 or not any(v < 0 for v in flows.values()) or not any(v > 0 for v in flows.values()):

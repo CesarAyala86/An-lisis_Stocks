@@ -13,7 +13,7 @@ function rememberPending() {
   try { sessionStorage.setItem('pending-requests', JSON.stringify([...pending])); } catch (error) {}
 }
 const money = value => value == null || value === '' ? '—' :
-  Number(value).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  Number(value).toLocaleString('en-US', {style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2, maximumFractionDigits: 2});
 const quantityText = value => value == null || value === '' ? '—' :
   Number(value).toLocaleString('en-US', {maximumFractionDigits: 6, useGrouping: false});
 const unitPrice = money;
@@ -99,8 +99,18 @@ function tableRow(root, values) {
   root.append(row);
 }
 function renderPortfolio() {
-  $('performance').textContent = 'Resultado realizado ' + money(state.performance.realized) +
-    ' · Dividendos ' + money(state.performance.dividends);
+  $('performance').textContent = 'Ganancia / pérdida realizada en ventas ' + money(state.performance.realized) +
+    ' · Dividendos recibidos ' + money(state.performance.dividends);
+  const cash = state.cash;
+  $('cash-summary').textContent = cash
+    ? 'Aportes externos ' + money(cash.contributed) + ' · Dividendos reinvertidos ' + money(cash.reinvested) +
+      ' · Dividendos en efectivo ' + money(cash.dividend_cash) + ' · Ventas en efectivo ' + money(cash.sale_cash)
+    : '';
+  const dividendTicker = $('dividend-ticker');
+  const selectedTicker = dividendTicker.value;
+  dividendTicker.replaceChildren(new Option('Selecciona una acción', ''));
+  state.positions.forEach(position => dividendTicker.add(new Option(position.ticker, position.ticker)));
+  if (state.positions.some(position => position.ticker === selectedTicker)) dividendTicker.value = selectedTicker;
   const prices = Object.fromEntries(state.online_quotes.map(quote => [quote.ticker, quote]));
   const values = state.positions.map(position => {
     const quote = prices[position.ticker];
@@ -133,7 +143,10 @@ function renderPortfolio() {
   [...state.trades].reverse().forEach(trade => {
     const row = document.createElement('tr');
     const quantity = trade.quantity ?? (['Compra', 'Venta'].includes(trade.type) && trade.price ? Number(trade.amount) / Number(trade.price) : null);
-    [trade.date, trade.ticker, trade.type, trade.type === 'Desdoblamiento' ? trade.amount + '×' : money(trade.amount), unitPrice(trade.price), quantityText(quantity)]
+    const funding = state.funding?.[trade.id];
+    const origin = trade.type === 'Compra' && funding
+      ? 'Dividendos ' + money(funding.dividends) + ' · Ventas ' + money(funding.sales) + ' · Aporte ' + money(funding.external) : '—';
+    [trade.date, trade.ticker, trade.type, trade.type === 'Desdoblamiento' ? trade.amount + '×' : money(trade.amount), unitPrice(trade.price), quantityText(quantity), origin]
       .forEach(value => row.append(node('td', value)));
     const cell = document.createElement('td');
     if (trade.void_date) cell.textContent = 'Anulado · ' + trade.void_reason;
@@ -249,6 +262,9 @@ function updateTradeCalculation() {
   const quantity = form.elements.quantity;
   const amount = form.elements.amount;
   const price = form.elements.price;
+  $('dividend-funding-label').hidden = !purchase;
+  form.elements.dividend_funding.disabled = !purchase;
+  if (!purchase) form.elements.dividend_funding.value = '';
   quantity.disabled = corporate;
   price.disabled = corporate;
   if (corporate) { quantity.value = ''; price.value = ''; }
@@ -358,6 +374,16 @@ $('refresh-prices').onclick = async () => {
     await pollQuoteStatus();
   }
 };
+$('dividend-form').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
+  try {
+    await post('/api/trades', {...data, type: 'Dividendo'});
+    resetForm(form);
+    message('Dividendo guardado.');
+  } catch (error) { message(error.message); }
+};
 $('trade-form').elements.ticker.oninput = updateTicker;
 $('trade-form').elements.type.onchange = updateTicker;
 $('trade-form').elements.quantity.oninput = updateTradeCalculation;
@@ -378,6 +404,7 @@ $('trade-form').onsubmit = async event => {
   data.close = data.type === 'Venta' && form.elements.close.checked;
   data.price ||= null;
   data.quantity ||= null;
+  if (data.dividend_funding === '') data.dividend_funding = null;
   if (data.quantity) data.amount = null;
   try {
     await post('/api/trades', data);
