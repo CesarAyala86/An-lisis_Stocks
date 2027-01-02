@@ -64,12 +64,13 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual(result["updated"], 1)
         self.assertEqual(result["errors"][0]["ticker"], "AAA")
 
-    def test_rate_limit_stops_requests(self):
+    def test_rate_limit_reports_each_ticker_without_retries(self):
         market_data.save_key(self.database, "TESTKEY123")
         with patch.object(market_data, "fetch_quote", side_effect=market_data.RateLimitError("Límite")) as fetch:
             result = market_data.refresh(self.database, ["AAA", "BBB"])
-        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(fetch.call_count, 2)
         self.assertEqual(result["updated"], 0)
+        self.assertEqual(len(result["errors"]), 2)
 
     def test_refresh_jobs_do_not_start_duplicate_requests(self):
         import threading

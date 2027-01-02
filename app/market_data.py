@@ -90,24 +90,22 @@ def refresh(database, tickers, progress=None):
         raise ValueError("Configura primero la clave de Alpha Vantage")
     with db.connect(database) as connection:
         ordered = priority_order(tickers, db.online_quotes(connection))
-    successes, errors = [], []
-    for ticker in ordered:
+    updated, errors = 0, []
+    for index, ticker in enumerate(ordered):
         try:
-            successes.append(fetch_quote(ticker, key))
+            quote = fetch_quote(ticker, key)
+            with db.connect(database) as connection:
+                connection.execute("""INSERT OR REPLACE INTO online_quotes
+                    (ticker, price, market_date, fetched_at, source) VALUES
+                    (:ticker, :price, :market_date, :fetched_at, :source)""", quote)
+            updated += 1
         except ValueError as error:
             errors.append({"ticker": ticker, "error": str(error)})
-            if isinstance(error, RateLimitError):
-                if progress:
-                    progress(len(successes) + len(errors))
-                break
+            # Cada ticker se intenta una sola vez, incluso si otro fue rechazado.
         if progress:
-            progress(len(successes) + len(errors))
-    with db.connect(database) as connection:
-        for quote in successes:
-            connection.execute("""INSERT OR REPLACE INTO online_quotes
-                (ticker, price, market_date, fetched_at, source) VALUES
-                (:ticker, :price, :market_date, :fetched_at, :source)""", quote)
-    return {"updated": len(successes), "errors": errors}
+            progress(index + 1)
+    return {"updated": updated, "errors": errors, "pending": []}
+
 
 class RefreshJobs:
     """Una consulta por vez, con estado consultable mientras vive el servidor."""

@@ -13,11 +13,10 @@ function rememberPending() {
   try { sessionStorage.setItem('pending-requests', JSON.stringify([...pending])); } catch (error) {}
 }
 const money = value => value == null || value === '' ? '—' :
-  Number(value).toLocaleString('en-US', {style: 'currency', currency: 'USD'});
+  Number(value).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const quantityText = value => value == null || value === '' ? '—' :
-  Number(value).toLocaleString('en-US', {maximumFractionDigits: 12, useGrouping: false});
-const unitPrice = value => value == null || value === '' ? '—' :
-  Number(value).toLocaleString('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 12});
+  Number(value).toLocaleString('en-US', {maximumFractionDigits: 6, useGrouping: false});
+const unitPrice = money;
 const symbol = value => value.trim().toUpperCase();
 const today = () => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -111,20 +110,19 @@ function renderPortfolio() {
   const complete = values.length > 0 && values.every(position => position.value != null);
   const total = values.reduce((sum, position) => sum + (position.value ?? 0), 0);
   const pnl = values.reduce((sum, position) => sum + (position.pnl ?? 0), 0);
-  const invested = values.reduce((sum, position) => sum + Number(position.cost), 0);
   $('unrealized').textContent = complete
     ? 'Valor de mercado ' + money(total) + ' · Ganancia / pérdida no realizada ' + money(pnl)
     : 'Actualiza los precios para calcular el resultado completo.';
   $('positions').replaceChildren();
-  const quoteTime = timestamp => timestamp ? new Intl.DateTimeFormat('es-CO', {
-    timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short'
-  }).format(new Date(timestamp)) : '—';
+  const annualized = state.annualized;
+  $('annualized').textContent = annualized?.rate != null
+    ? 'Rentabilidad anualizada · ' + (100 * annualized.rate).toFixed(2) + '% · al ' + annualized.date
+    : 'Rentabilidad anualizada · ' + (annualized?.reason || 'Sin datos');
   values.forEach(position => {
     const row = document.createElement('tr');
     [position.ticker, quantityText(position.quantity), unitPrice(position.average_cost), money(position.cost),
      unitPrice(position.quote?.price), money(position.value), money(position.pnl),
-     position.quote?.market_date || '—', quoteTime(position.quote?.fetched_at),
-     invested > 0 ? (100 * Number(position.cost) / invested).toFixed(2) + '%' : '—',
+     position.quote?.market_date || '—',
      complete && total > 0 ? (100 * position.value / total).toFixed(2) + '%' : '—']
       .forEach(value => row.append(node('td', value)));
     if (position.pnl != null) row.children[6].className = position.pnl >= 0 ? 'gain' : 'loss';
@@ -327,7 +325,8 @@ async function pollQuoteStatus() {
     } else if ('updated' in result || result.error) {
       await load();
       const errors = (result.errors || []).map(item => item.ticker + ': ' + item.error).join(' · ');
-      $('quote-status').textContent = result.error || (result.updated + ' precios actualizados.' + (errors ? ' ' + errors : ''));
+      const pending = result.pending?.length ? ' Pendientes por límite del proveedor: ' + result.pending.join(', ') : '';
+      $('quote-status').textContent = result.error || (result.updated + ' precios actualizados.' + (errors ? ' ' + errors : '') + pending);
     }
   } catch (error) {
     button.disabled = false;

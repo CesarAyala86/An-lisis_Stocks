@@ -26,10 +26,10 @@
           <label><span>Tipo</span><select name="type"><option>Compra</option><option>Venta</option><option>Dividendo</option><option>Desdoblamiento</option></select></label>
           <label><span>Fecha</span><input name="date" type="date" required></label>
           <label><span>Cantidad de acciones</span><input name="quantity" type="number" min="0.000000000001" step="any"></label>
-          <label><span>Precio unitario USD</span><input name="price" type="number" min="0.000000000001" step="any"></label>
+          <label><span>Precio unitario</span><input name="price" type="number" min="0.000000000001" step="any"></label>
         </div>
         <div class="trade-result">
-          <label><span id="amount-label">Importe calculado USD</span><input name="amount" type="number" min="0.000000000001" step="any" required></label>
+          <label><span id="amount-label">Importe calculado</span><input name="amount" type="number" min="0.000000000001" step="any" required></label>
           <p id="trade-calculation" class="muted" aria-live="polite"></p>
         </div>
         <label id="close-option" hidden><input name="close" type="checkbox"> Cerrar posición completa</label>
@@ -40,6 +40,9 @@
     <div class="card">
       <h3>Posiciones abiertas</h3>
       <p id="performance"></p>
+      <p id="annualized" class="quote-summary"></p>
+      <p class="muted">Tasa anual ponderada por dinero con fechas de compras, ventas y dividendos, y el valor de mercado de las posiciones abiertas. Se calcula a la fecha de hoy.</p>
+      <p class="muted">Valores en USD.</p>
       <div class="quote-controls">
         <button id="refresh-prices" type="button">Buscar precios en línea</button>
         <span id="quote-status" class="muted" role="status" aria-live="polite"></span>
@@ -53,8 +56,8 @@
         </form>
       </details>
       <p id="unrealized" class="quote-summary"></p>
-      <div class="scroll"><table><thead><tr><th>Ticker</th><th>Acciones</th><th>Compra promedio USD</th><th>Invertido USD</th><th>Precio en línea USD</th><th>Valor actual USD</th><th>Ganancia / pérdida USD</th><th>Fecha mercado</th><th>Consulta (Bogotá)</th><th>Peso invertido</th><th>Peso mercado</th></tr></thead><tbody id="positions"></tbody></table></div>
-      <p class="muted">El promedio usa el coste de las acciones restantes. Los cálculos excluyen comisiones. La fecha de consulta indica cuándo se descargó el precio. El peso invertido es el coste de la posición dividido por el coste total. El peso de mercado requiere precios para todas las posiciones.</p>
+      <div class="scroll"><table><thead><tr><th>Ticker</th><th>Acciones</th><th>Compra promedio</th><th>Invertido</th><th>Precio en línea</th><th>Valor actual</th><th>Ganancia / pérdida</th><th>Fecha mercado</th><th>Peso mercado</th></tr></thead><tbody id="positions"></tbody></table></div>
+      <p class="muted">El promedio usa el coste de las acciones restantes. Los cálculos excluyen comisiones. El peso de mercado es el valor de cada posición dividido por el valor de mercado total y requiere precios para todas las posiciones.</p>
     </div>
     <div class="card"><h3>Movimientos históricos</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Ticker</th><th>Tipo</th><th>Importe</th><th>Precio</th><th>Acciones</th><th>Estado</th></tr></thead><tbody id="trades"></tbody></table></div></div>
   </section>

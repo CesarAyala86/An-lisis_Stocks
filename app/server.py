@@ -209,7 +209,10 @@ class Handler(BaseHTTPRequestHandler):
             self.server.sync_methods()
             with db.connect(self.server.database) as connection:
                 trades = db.trades(connection)
-                positions = [portfolio.serialize(p) for p in portfolio.positions(trades)]
+                raw_positions = portfolio.positions(trades)
+                positions = [portfolio.serialize(p) for p in raw_positions]
+                online_quotes = db.online_quotes(connection)
+                annualized = portfolio.annualized_return(trades, raw_positions, online_quotes, local_today())
                 governance = self.server.release_status()
                 quotes = [dict(row) for row in connection.execute(
                     "SELECT * FROM quotes WHERE verified = 1 ORDER BY date DESC, rowid DESC")]
@@ -217,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "trades": db.trade_history(connection), "positions": positions,
                                        "performance": portfolio.performance(trades),
                                        "studies": db.studies(connection), "methods": db.methods(connection),
-                                       "quotes": quotes, "online_quotes": db.online_quotes(connection),
+                                       "quotes": quotes, "online_quotes": online_quotes, "annualized": annualized,
                                        "market_configured": bool(market_data.read_key(self.server.database)),
                                        "governance": governance})
         if path == "/api/backup":

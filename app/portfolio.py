@@ -87,3 +87,74 @@ def serialize(position):
 def performance(trades):
     """Resultados realizados en USD, sin impuestos ni conversión de moneda."""
     return calculate(trades)[1]
+
+
+def annualized_return(trades, positions, quotes, as_of):
+    """Tasa interna de retorno anual ponderada por dinero, base días/365."""
+    import math
+    from datetime import date
+
+    def unavailable(reason):
+        return {"rate": None, "date": as_of.isoformat(), "reason": reason}
+
+    by_ticker = {quote["ticker"]: quote for quote in quotes}
+    if not positions or not trades:
+        return unavailable("No hay posiciones abiertas")
+    terminal = Decimal(0)
+    for position in positions:
+        quote = by_ticker.get(position["ticker"])
+        if position["quantity"] is None or not quote:
+            return unavailable("Faltan cantidades o precios de mercado")
+        if date.fromisoformat(quote["market_date"]) > as_of:
+            return unavailable("Hay precios posteriores a la fecha de valoración")
+        terminal += position["quantity"] * positive(quote["price"], "Precio")
+
+    flows = {}
+    for trade in trades:
+        day = date.fromisoformat(trade["date"])
+        if day > as_of:
+            return unavailable("Hay movimientos posteriores a la valoración")
+        amount = positive(trade["amount"], "Importe")
+        flow = -amount if trade["type"] == "Compra" else amount if trade["type"] in ("Venta", "Dividendo") else Decimal(0)
+        flows[day] = flows.get(day, Decimal(0)) + flow
+    flows[as_of] = flows.get(as_of, Decimal(0)) + terminal
+    flows = {day: value for day, value in flows.items() if value}
+    if len(flows) < 2 or not any(v < 0 for v in flows.values()) or not any(v > 0 for v in flows.values()):
+        return unavailable("Se requieren flujos positivos y negativos en fechas distintas")
+    origin = min(flows)
+    terms = [((day - origin).days / 365, float(value)) for day, value in sorted(flows.items())]
+
+    # Trabajar con log(1 + tasa) permite tasas negativas mayores que -100 %.
+    def npv(log_rate):
+        exponents = [-years * log_rate for years, _ in terms]
+        shift = max(exponents)
+        return math.fsum(value * math.exp(exponent - shift)
+                         for (_, value), exponent in zip(terms, exponents))
+
+    roots = []
+    left, previous = -20.0, npv(-20.0)
+    for index in range(1, 801):
+        right = -20.0 + index * 0.05
+        current = npv(right)
+        if previous == 0:
+            roots.append(left)
+        elif current == 0:
+            roots.append(right)
+        elif (previous < 0) != (current < 0):
+            lo, hi, flo = left, right, previous
+            for _ in range(80):
+                mid = (lo + hi) / 2
+                fm = npv(mid)
+                if (flo < 0) == (fm < 0):
+                    lo, flo = mid, fm
+                else:
+                    hi = mid
+            roots.append((lo + hi) / 2)
+        left, previous = right, current
+    unique = []
+    for root in roots:
+        if not unique or abs(root - unique[-1]) > 1e-7:
+            unique.append(root)
+    if len(unique) != 1:
+        return unavailable("La tasa no tiene una solución única en el rango calculado")
+    return {"rate": math.expm1(unique[0]), "date": as_of.isoformat(), "reason": None}
