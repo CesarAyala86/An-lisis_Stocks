@@ -1,6 +1,16 @@
 * { box-sizing: border-box; }
 body { margin: 0; color: #17283d; background: #f2f5f8; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 header { background: #142b45; color: white; padding: 24px max(20px, calc((100vw - 1100px)/2)); }
+.header-brand { display: block; width: 72px; height: 72px; }
+header { position: relative; min-height: 120px; display: flex; align-items: center; }
+.header-text { width: calc(50% - 52px); }
+.header-brand { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+@media (max-width: 800px) {
+  header { flex-direction: column-reverse; gap: 12px; text-align: center; }
+  .header-text { width: 100%; }
+  .header-text .heading { justify-content: center; }
+  .header-brand { position: static; transform: none; }
+}
 h1, h2, h3, p { margin: 0 0 12px; }
 header p, .muted { color: #52667c; }
 header p { color: #c7d5e4; }
@@ -28,3 +38,26 @@ article { padding: 14px 0; border-top: 1px solid #dce4ed; overflow-wrap: anywher
 article p { white-space: pre-wrap; }
 #message { color: #176b69; }
 [hidden] { display: none !important; }
+
+.trade-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 14px 18px; }
+.trade-fields label, .trade-result label { margin: 0; justify-content: flex-end; }
+.trade-fields label span, .trade-result label span { min-height: 1.5em; }
+.trade-result { margin: 16px 0; max-width: 340px; }
+.trade-result p { margin: 6px 0 0; }
+input[readonly] { background: #f0f4f7; color: #52667c; }
+.quote-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+#refresh-prices { background: #176b69; color: white; border-color: #176b69; }
+#quote-settings { margin: 12px 0; }
+#quote-settings summary { cursor: pointer; color: #176b69; }
+#quote-key-form { max-width: 420px; margin: 10px 0; }
+.quote-summary { font-weight: 600; margin-top: 12px; }
+.gain { color: #176b42; }
+.loss { color: #a22929; }
+@media (max-width: 700px) { .trade-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .trade-fields { grid-template-columns: 1fr; } }
+
+.dividend-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; align-items: end; }
+.dividend-fields label { margin: 0; display: grid; grid-template-rows: 1.5em 40px; gap: 4px; }
+.dividend-fields input, .dividend-fields select { height: 40px; width: 100%; }
+#dividend-form > button { margin-top: 14px; }
+@media (max-width: 600px) { .dividend-fields { grid-template-columns: 1fr; } }

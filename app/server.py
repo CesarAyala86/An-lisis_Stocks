@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import db, portfolio, research, releases
+from . import db, portfolio, research, releases, market_data
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).parent / "static"
@@ -46,11 +46,16 @@ def void_trade(connection, data):
         raise ValueError("Movimiento inexistente")
     connection.execute("INSERT INTO voids VALUES (?, ?, ?)", (identifier, db.timestamp(), reason))
     portfolio.positions(db.trades(connection))
+    portfolio.cash_ledger(db.trades(connection))
     db.event(connection, "trade.voided", identifier)
     return identifier
 
 
 class LocalServer(ThreadingHTTPServer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.market_jobs = market_data.RefreshJobs()
+
     def release_status(self):
         if self.mode == "production":
             manifest, _ = releases.verify(self.manifest, self.repository)
@@ -107,6 +112,8 @@ def add_trade(connection, data, legacy=False):
         if kind not in ("Compra", "Venta") or price is None:
             raise ValueError("La cantidad de acciones requiere compra o venta y precio unitario")
         quantity = portfolio.positive(raw_quantity, "Cantidad")
+    if not legacy and kind == "Compra" and (quantity is None or price is None):
+        raise ValueError("Toda compra requiere cantidad de acciones y precio unitario")
     amount = data.get("amount")
     if quantity is not None:
         calculated = quantity * portfolio.positive(price, "Precio")
@@ -124,13 +131,15 @@ def add_trade(connection, data, legacy=False):
     close = data.get("close", False)
     if type(close) is not bool or (close and kind != "Venta"):
         raise ValueError("Indicador de cierre inválido")
+    dividend_funding = None
     identifier = str(data.get("id") or uuid.uuid4()) if legacy else str(uuid.uuid4())
     connection.execute("""
-        INSERT INTO trades(id,date,ticker,type,amount,price,close,fee,quantity)
-        VALUES (?,?,?,?,?,?,?,?,?)
+        INSERT INTO trades(id,date,ticker,type,amount,price,close,fee,quantity,dividend_funding)
+        VALUES (?,?,?,?,?,?,?,?,?,?)
     """, (identifier, day, symbol, kind, amount, price, int(close), fee,
-          str(quantity) if quantity is not None else None))
+          str(quantity) if quantity is not None else None, dividend_funding))
     portfolio.positions(db.trades(connection))
+    portfolio.cash_ledger(db.trades(connection))
     db.event(connection, "trade.imported" if legacy else "trade.created", identifier)
     return identifier
 
@@ -189,19 +198,27 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, KeyError):
                 return self.send(503, {"error": "La publicación aprobada no supera la verificación"})
         path = urlparse(self.path).path
+        if path == "/brand.svg":
+            return self.send(200, (STATIC / f"brand-{self.server.mode}.svg").read_bytes(), "image/svg+xml")
         files = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                  "/style.css": ("style.css", "text/css; charset=utf-8")}
         if path in files:
             name, content_type = files[path]
             return self.send(200, (STATIC / name).read_bytes(), content_type)
+        if path == "/api/market-status":
+            return self.send(200, self.server.market_jobs.status())
         if path == "/api/governance":
             return self.send(200, self.server.release_status())
         if path == "/api/state":
             self.server.sync_methods()
             with db.connect(self.server.database) as connection:
                 trades = db.trades(connection)
-                positions = [portfolio.serialize(p) for p in portfolio.positions(trades)]
+                raw_positions = portfolio.positions(trades)
+                positions = [portfolio.serialize(p) for p in raw_positions]
+                online_quotes = db.online_quotes(connection)
+                ledger = portfolio.cash_ledger(trades)
+                annualized = portfolio.annualized_return(trades, raw_positions, online_quotes, local_today())
                 governance = self.server.release_status()
                 quotes = [dict(row) for row in connection.execute(
                     "SELECT * FROM quotes WHERE verified = 1 ORDER BY date DESC, rowid DESC")]
@@ -209,7 +226,10 @@ class Handler(BaseHTTPRequestHandler):
                                        "trades": db.trade_history(connection), "positions": positions,
                                        "performance": portfolio.performance(trades),
                                        "studies": db.studies(connection), "methods": db.methods(connection),
-                                       "quotes": quotes, "governance": governance})
+                                       "quotes": quotes, "online_quotes": online_quotes, "annualized": annualized,
+                                       "cash": portfolio.cash_summary(ledger),
+                                       "market_configured": bool(market_data.read_key(self.server.database)),
+                                       "governance": governance})
         if path == "/api/backup":
             with tempfile.TemporaryDirectory() as directory:
                 target = Path(directory) / "seguimiento.sqlite3"
@@ -234,6 +254,13 @@ class Handler(BaseHTTPRequestHandler):
             path = urlparse(self.path).path
             self.server.sync_methods()
             governance = self.server.release_status()
+            if path == "/api/market-key":
+                market_data.save_key(self.server.database, data.get("key", ""))
+                return self.send(200, {"ok": True})
+            if path == "/api/market-refresh":
+                with db.connect(self.server.database) as connection:
+                    tickers = [p["ticker"] for p in portfolio.positions(db.trades(connection))]
+                return self.send(200, self.server.market_jobs.start(self.server.database, tickers))
             if path == "/api/publish":
                 if self.server.mode != "development":
                     raise ValueError("Solo desarrollo puede publicar código")

@@ -20,7 +20,7 @@ class HandlerTests(unittest.TestCase):
                                      sync_methods=lambda: None, release_status=lambda: {"releases": []})
             request_id = str(uuid.uuid4())
             payload = json.dumps(dict(ticker="AAPL", date="2026-01-01", type="Compra",
-                                      amount=100, price=10, close=False)).encode()
+                                      amount=None, quantity=10, price=10, close=False)).encode()
             responses = []
             for _ in range(2):
                 handler = Handler.__new__(Handler)
