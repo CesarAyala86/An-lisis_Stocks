@@ -21,8 +21,13 @@ cat > "$output/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Seguimiento Acciones</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Seguimiento Acciones necesita leer el proyecto y guardar sus datos locales.</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
 /usr/libexec/PlistBuddy -c "Add :SeguimientoMode string $mode" "$output/Contents/Info.plist"
+if [ "$mode" = development ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier local.seguimiento.acciones.development" "$output/Contents/Info.plist"
+fi
+codesign --force --sign - "$output"
 echo "Lanzador creado en $output"

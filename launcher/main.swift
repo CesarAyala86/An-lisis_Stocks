@@ -5,6 +5,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private var status: NSStatusItem?
     private var server: Process?
     private var stopping = false
+    private var scopedRoot: URL?
+
     private let development = Bundle.main.object(forInfoDictionaryKey: "SeguimientoMode") as? String == "development"
     private var port: Int { development ? 8766 : 8765 }
     private var address: URL { URL(string: "http://127.0.0.1:\(port)")! }
@@ -33,15 +35,49 @@ final class Launcher: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
+    private func readableProject(_ root: URL) -> Bool {
+        (try? Data(contentsOf: root.appendingPathComponent("run.py"))) != nil
+    }
+
+    private func projectFolder() -> URL? {
+        let defaults = UserDefaults.standard
+        if let bookmark = defaults.data(forKey: "projectBookmark") {
+            var stale = false
+            if let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope,
+                                  relativeTo: nil, bookmarkDataIsStale: &stale) {
+                if url.startAccessingSecurityScopedResource() { scopedRoot = url }
+                if readableProject(url) { return url }
+                scopedRoot?.stopAccessingSecurityScopedResource()
+                scopedRoot = nil
+            }
+        }
+        let expected = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("desarrollo")
+        if readableProject(expected) { return expected }
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.title = "Selecciona la carpeta desarrollo"
+        panel.message = "Autoriza el acceso a la carpeta que contiene run.py y datos."
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = expected.deletingLastPathComponent()
+        guard panel.runModal() == .OK, let selected = panel.url, readableProject(selected) else { return nil }
+        if let bookmark = try? selected.bookmarkData(options: .withSecurityScope,
+                                                     includingResourceValuesForKeys: nil, relativeTo: nil) {
+            defaults.set(bookmark, forKey: "projectBookmark")
+            if selected.startAccessingSecurityScopedResource() { scopedRoot = selected }
+        }
+        return selected
+    }
+
     private func start() {
-        let root = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("desarrollo")
-        guard FileManager.default.fileExists(atPath: root.appendingPathComponent("run.py").path) else {
-            fail("Coloca la aplicación junto a la carpeta desarrollo.")
+        guard let root = projectFolder() else {
+            fail("No se pudo leer run.py. Selecciona la carpeta desarrollo y permite el acceso a Documentos en Ajustes del Sistema > Privacidad y seguridad > Archivos y carpetas.")
             return
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-        process.arguments = ["run.py", development ? "development" : "production"]
+        process.arguments = [root.appendingPathComponent("run.py").path, development ? "development" : "production"]
         process.currentDirectoryURL = root
         process.standardOutput = FileHandle.nullDevice
         let logs = root.appendingPathComponent("datos/privados")
@@ -114,6 +150,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         stopping = true
         if server?.isRunning == true { server?.terminate() }
+        scopedRoot?.stopAccessingSecurityScopedResource()
     }
 }
 
