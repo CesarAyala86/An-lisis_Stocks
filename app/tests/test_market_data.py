@@ -43,6 +43,32 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual(quote["price"], "123.45")
         self.assertEqual(quote["market_date"], "2026-01-02")
 
+    def test_refresh_jobs_do_not_start_duplicate_requests(self):
+        import threading
+        import time
+        entered, release = threading.Event(), threading.Event()
+        market_data.save_key(self.database, "TESTKEY123")
+        def slow_refresh(database, tickers, progress):
+            entered.set()
+            release.wait(5)
+            progress(1)
+            return {"updated": 1, "errors": []}
+        jobs = market_data.RefreshJobs()
+        with patch.object(market_data, "refresh", side_effect=slow_refresh) as refresh:
+            try:
+                self.assertTrue(jobs.start(self.database, ["AAPL"])["active"])
+                self.assertTrue(entered.wait(2))
+                self.assertTrue(jobs.start(self.database, ["AAPL"])["active"])
+            finally:
+                release.set()
+            for _ in range(100):
+                if not jobs.status()["active"]:
+                    break
+                time.sleep(0.01)
+            self.assertFalse(jobs.status()["active"])
+            self.assertEqual(jobs.status()["updated"], 1)
+            self.assertEqual(refresh.call_count, 1)
+
     def test_commissions_excluded_from_calculations(self):
         trades = [
             dict(ticker="AAPL", sequence=1, date="2026-01-01", type="Compra",

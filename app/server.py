@@ -51,6 +51,10 @@ def void_trade(connection, data):
 
 
 class LocalServer(ThreadingHTTPServer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.market_jobs = market_data.RefreshJobs()
+
     def release_status(self):
         if self.mode == "production":
             manifest, _ = releases.verify(self.manifest, self.repository)
@@ -197,6 +201,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in files:
             name, content_type = files[path]
             return self.send(200, (STATIC / name).read_bytes(), content_type)
+        if path == "/api/market-status":
+            return self.send(200, self.server.market_jobs.status())
         if path == "/api/governance":
             return self.send(200, self.server.release_status())
         if path == "/api/state":
@@ -244,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/market-refresh":
                 with db.connect(self.server.database) as connection:
                     tickers = [p["ticker"] for p in portfolio.positions(db.trades(connection))]
-                return self.send(200, market_data.refresh(self.server.database, tickers))
+                return self.send(200, self.server.market_jobs.start(self.server.database, tickers))
             if path == "/api/publish":
                 if self.server.mode != "development":
                     raise ValueError("Solo desarrollo puede publicar código")

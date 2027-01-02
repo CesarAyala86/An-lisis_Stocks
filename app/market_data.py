@@ -62,7 +62,7 @@ def fetch_quote(ticker, key):
             "fetched_at": db.timestamp(), "source": "Alpha Vantage"}
 
 
-def refresh(database, tickers):
+def refresh(database, tickers, progress=None):
     key = read_key(database)
     if not key:
         raise ValueError("Configura primero la clave de Alpha Vantage")
@@ -73,10 +73,51 @@ def refresh(database, tickers):
         except ValueError as error:
             errors.append({"ticker": ticker, "error": str(error)})
             if "límite" in str(error):
+                if progress:
+                    progress(len(successes) + len(errors))
                 break
+        if progress:
+            progress(len(successes) + len(errors))
     with db.connect(database) as connection:
         for quote in successes:
             connection.execute("""INSERT OR REPLACE INTO online_quotes
                 (ticker, price, market_date, fetched_at, source) VALUES
                 (:ticker, :price, :market_date, :fetched_at, :source)""", quote)
     return {"updated": len(successes), "errors": errors}
+
+class RefreshJobs:
+    """Una consulta por vez, con estado consultable mientras vive el servidor."""
+    def __init__(self):
+        import threading
+        self.lock = threading.Lock()
+        self.state = {"active": False, "completed": 0, "total": 0}
+
+    def status(self):
+        with self.lock:
+            return dict(self.state)
+
+    def start(self, database, tickers):
+        import threading
+        if not read_key(database):
+            raise ValueError("Configura primero la clave de Alpha Vantage")
+        with self.lock:
+            if self.state["active"]:
+                return dict(self.state)
+            self.state = {"active": True, "completed": 0, "total": len(set(tickers))}
+            initial = dict(self.state)
+        def progress(count):
+            with self.lock:
+                self.state["completed"] = count
+        def work():
+            try:
+                result = refresh(database, tickers, progress)
+                with self.lock:
+                    self.state.update(result)
+            except Exception:
+                with self.lock:
+                    self.state["error"] = "La consulta no pudo completarse"
+            finally:
+                with self.lock:
+                    self.state["active"] = False
+        threading.Thread(target=work, daemon=True).start()
+        return initial

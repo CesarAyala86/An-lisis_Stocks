@@ -307,6 +307,33 @@ $('quote-key-form').onsubmit = async event => {
     await load();
   } catch (error) { $('quote-status').textContent = error.message; }
 };
+let quotePollTimer;
+let quotePolling = false;
+async function pollQuoteStatus() {
+  if (quotePolling) return;
+  quotePolling = true;
+  const button = $('refresh-prices');
+  try {
+    const response = await fetch('/api/market-status');
+    if (!response.ok) throw Error('No se pudo consultar el estado');
+    const result = await response.json();
+    button.disabled = result.active;
+    if (result.active) {
+      $('quote-status').textContent = 'Consultando precios ' + result.completed + ' de ' + result.total + '…';
+      clearTimeout(quotePollTimer);
+      quotePollTimer = setTimeout(pollQuoteStatus, 1500);
+    } else if ('updated' in result || result.error) {
+      await load();
+      const errors = (result.errors || []).map(item => item.ticker + ': ' + item.error).join(' · ');
+      $('quote-status').textContent = result.error || (result.updated + ' precios actualizados.' + (errors ? ' ' + errors : ''));
+    }
+  } catch (error) {
+    button.disabled = false;
+    $('quote-status').textContent = 'Conexión interrumpida. Se verificará el estado al reconectar.';
+    clearTimeout(quotePollTimer);
+    quotePollTimer = setTimeout(pollQuoteStatus, 5000);
+  } finally { quotePolling = false; }
+}
 $('refresh-prices').onclick = async () => {
   if (!state.market_configured) {
     $('quote-settings').open = true;
@@ -315,7 +342,7 @@ $('refresh-prices').onclick = async () => {
   }
   const button = $('refresh-prices');
   button.disabled = true;
-  $('quote-status').textContent = 'Consultando precios…';
+  $('quote-status').textContent = 'Iniciando consulta…';
   try {
     const response = await fetch('/api/market-refresh', {
       method: 'POST', headers: {'Content-Type': 'application/json', 'X-Local-Token': state.token},
@@ -323,11 +350,12 @@ $('refresh-prices').onclick = async () => {
     });
     const result = await response.json();
     if (!response.ok) throw Error(result.error || 'No se pudo consultar');
-    await load();
-    const errors = result.errors.map(item => item.ticker + ': ' + item.error).join(' · ');
-    $('quote-status').textContent = result.updated + ' precios actualizados.' + (errors ? ' ' + errors : '');
-  } catch (error) { $('quote-status').textContent = error.message; }
-  finally { button.disabled = false; }
+    await pollQuoteStatus();
+  } catch (error) {
+    button.disabled = false;
+    $('quote-status').textContent = 'No se confirmó el inicio. Verificando el estado…';
+    await pollQuoteStatus();
+  }
 };
 $('trade-form').elements.ticker.oninput = updateTicker;
 $('trade-form').elements.type.onchange = updateTicker;
@@ -394,3 +422,8 @@ setInterval(async () => {
     $('release-status').className = 'version draft';
   }
 }, 15000);
+
+// Recupera una consulta que siga activa después de recargar la página.
+fetch('/api/market-status').then(response => response.json()).then(status => {
+  if (status.active) pollQuoteStatus();
+}).catch(() => {});
