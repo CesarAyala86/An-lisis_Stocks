@@ -5,13 +5,15 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private var status: NSStatusItem?
     private var server: Process?
     private var stopping = false
-    private let address = URL(string: "http://127.0.0.1:8765")!
+    private let development = Bundle.main.object(forInfoDictionaryKey: "SeguimientoMode") as? String == "development"
+    private var port: Int { development ? 8766 : 8765 }
+    private var address: URL { URL(string: "http://127.0.0.1:\(port)")! }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "Acciones"
+        item.button?.title = development ? "Acciones Desarrollo" : "Acciones"
         let menu = NSMenu()
-        let open = NSMenuItem(title: "Abrir producción", action: #selector(openBrowser), keyEquivalent: "")
+        let open = NSMenuItem(title: development ? "Abrir desarrollo" : "Abrir producción", action: #selector(openBrowser), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
         let quit = NSMenuItem(title: "Cerrar servidor", action: #selector(stop), keyEquivalent: "q")
@@ -39,7 +41,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-        process.arguments = ["run.py", "production"]
+        process.arguments = ["run.py", development ? "development" : "production"]
         process.currentDirectoryURL = root
         process.standardOutput = FileHandle.nullDevice
         let logs = root.appendingPathComponent("datos/privados")
@@ -73,14 +75,14 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private func waitForServer(attempt: Int) {
         guard !stopping, server?.isRunning == true else { return }
         guard attempt < 120 else {
-            fail("El servidor tardó demasiado en iniciar. Revisa si el puerto 8765 está ocupado.")
+            fail("El servidor tardó demasiado en iniciar. Revisa si el puerto \(port) está ocupado.")
             return
         }
         // The child prints its startup only after verifying the approved release.
         // Check the listener belongs to the launched server before opening the page.
         let check = Process()
         check.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
-        check.arguments = ["-nP", "-iTCP:8765", "-sTCP:LISTEN", "-t"]
+        check.arguments = ["-nP", "-iTCP:\(port)", "-sTCP:LISTEN", "-t"]
         let output = Pipe()
         check.standardOutput = output
         check.standardError = FileHandle.nullDevice

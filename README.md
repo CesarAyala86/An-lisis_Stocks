@@ -22,7 +22,9 @@ Abre http://127.0.0.1:8765. Producción requiere una publicación aprobada. Ambo
 
 El lanzador `Seguimiento Acciones.app` se coloca junto a la carpeta `desarrollo`.
 Al abrirlo verifica la última versión instalada mediante el flujo de producción y abre el navegador.
-El menú **Acciones** permite abrir la página o cerrar el servidor. Se requiere conexión y acceso al repositorio GitHub.
+Para construir un acceso separado de desarrollo, usa
+`sh scripts/construir_lanzador_macos.sh "../Seguimiento Acciones - desarrollo.app" development`.
+El menú **Acciones** o **Acciones Desarrollo** permite abrir la página o cerrar el servidor. Se requiere conexión y acceso al repositorio GitHub.
 Si el puerto 8765 está ocupado, detén la instancia anterior antes de abrir el lanzador.
 
 Para construir el lanzador desde una versión aprobada del código, ejecuta `sh scripts/construir_lanzador_macos.sh` desde desarrollo. Requiere las herramientas de línea de comandos de Apple. El script evita sobrescribir un lanzador existente. El paquete generado es específico de la arquitectura del Mac donde se compila.

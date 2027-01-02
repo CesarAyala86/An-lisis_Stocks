@@ -2,6 +2,8 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 output=${1:-"$root/../Seguimiento Acciones.app"}
+mode=${2:-production}
+case "$mode" in production|development) ;; *) echo "Modo inválido" >&2; exit 1 ;; esac
 if [ -e "$output" ]; then
   echo "El destino ya existe. Elige otro nombre para evitar sobrescribirlo." >&2
   exit 1
@@ -22,4 +24,5 @@ cat > "$output/Contents/Info.plist" <<'PLIST'
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
+/usr/libexec/PlistBuddy -c "Add :SeguimientoMode string $mode" "$output/Contents/Info.plist"
 echo "Lanzador creado en $output"

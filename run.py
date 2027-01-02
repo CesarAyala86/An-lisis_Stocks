@@ -32,7 +32,8 @@ def main():
             parser.error("Desarrollo no acepta una versión")
         command = [sys.executable, "-m", "app.server", "--mode", "development",
                    "--port", str(args.port or 8766)]
-        return subprocess.call(command, cwd=ROOT)
+        os.chdir(ROOT)
+        os.execve(sys.executable, command, os.environ.copy())
     try:
         manifests = releases.installed(RELEASES, ROOT)
         if not manifests:
