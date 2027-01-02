@@ -12,6 +12,20 @@ from app.server import Handler, TOKEN
 
 
 class HandlerTests(unittest.TestCase):
+    def test_trade_filter_script_is_served(self):
+        handler = Handler.__new__(Handler)
+        handler.server = SimpleNamespace(server_port=8766, mode="development")
+        handler.path = "/trade-filter.js"
+        handler.headers = Message()
+        handler.headers["Host"] = "127.0.0.1:8766"
+        responses = []
+        handler.send = lambda *args: responses.append(args)
+        handler.do_GET()
+        status, content, content_type = responses[0]
+        self.assertEqual(status, 200)
+        self.assertIn(b"function filterTrades", content)
+        self.assertIn("javascript", content_type)
+
     def test_retry_does_not_duplicate_a_trade(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "test.sqlite3"

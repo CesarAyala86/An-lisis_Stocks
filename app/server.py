@@ -201,6 +201,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/brand.svg":
             return self.send(200, (STATIC / f"brand-{self.server.mode}.svg").read_bytes(), "image/svg+xml")
         files = {"/": ("index.html", "text/html; charset=utf-8"),
+                 "/trade-filter.js": ("trade-filter.js", "text/javascript; charset=utf-8"),
                  "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                  "/style.css": ("style.css", "text/css; charset=utf-8")}
         if path in files:

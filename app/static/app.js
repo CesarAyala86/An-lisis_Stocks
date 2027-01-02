@@ -139,8 +139,13 @@ function renderPortfolio() {
     if (position.quote) row.children[8].title = position.quote.source;
     $('positions').append(row);
   });
+  renderTrades();
+}
+function renderTrades() {
+  const trades = filterTrades(state.trades, $('trade-type-filter').value);
   $('trades').replaceChildren();
-  [...state.trades].reverse().forEach(trade => {
+  $('trades-empty').hidden = trades.length > 0;
+  trades.reverse().forEach(trade => {
     const row = document.createElement('tr');
     const quantity = trade.quantity ?? (['Compra', 'Venta'].includes(trade.type) && trade.price ? Number(trade.amount) / Number(trade.price) : null);
     [trade.date, trade.ticker, trade.type, trade.type === 'Desdoblamiento' ? trade.amount + '×' : money(trade.amount), unitPrice(trade.price), quantityText(quantity)]
@@ -160,6 +165,7 @@ function renderPortfolio() {
     row.append(cell); $('trades').append(row);
   });
 }
+$('trade-type-filter').onchange = () => { if (state) renderTrades(); };
 function renderStudies() {
   if (!state) return;
   const ticker = symbol($('research-ticker').value);

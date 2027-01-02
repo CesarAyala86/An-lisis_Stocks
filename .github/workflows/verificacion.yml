@@ -30,3 +30,5 @@ jobs:
         run: sh scripts/verificar.sh
       - name: Verificar sintaxis de la interfaz
         run: node --check app/static/app.js
+      - name: Verificar filtro de movimientos
+        run: node --test app/tests/trade-filter.test.js

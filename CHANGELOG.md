@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## En desarrollo — 0.4.3
+
+- Filtrar movimientos históricos por compras, ventas y dividendos.
+
 ## En desarrollo — 0.4.2
 
 - Registrar dividendos por acción y fecha, con reinversión y aportes externos diferenciados.

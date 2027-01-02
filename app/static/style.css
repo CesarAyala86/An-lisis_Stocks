@@ -60,4 +60,5 @@ input[readonly] { background: #f0f4f7; color: #52667c; }
 .dividend-fields label { margin: 0; display: grid; grid-template-rows: 1.5em 40px; gap: 4px; }
 .dividend-fields input, .dividend-fields select { height: 40px; width: 100%; }
 #dividend-form > button { margin-top: 14px; }
+.trade-filter { max-width: 240px; margin: 12px 0; }
 @media (max-width: 600px) { .dividend-fields { grid-template-columns: 1fr; } }
