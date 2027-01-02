@@ -111,6 +111,7 @@ function renderPortfolio() {
   const complete = values.length > 0 && values.every(position => position.value != null);
   const total = values.reduce((sum, position) => sum + (position.value ?? 0), 0);
   const pnl = values.reduce((sum, position) => sum + (position.pnl ?? 0), 0);
+  const invested = values.reduce((sum, position) => sum + Number(position.cost), 0);
   $('unrealized').textContent = complete
     ? 'Valor de mercado ' + money(total) + ' · Ganancia / pérdida no realizada ' + money(pnl)
     : 'Actualiza los precios para calcular el resultado completo.';
@@ -123,7 +124,8 @@ function renderPortfolio() {
     [position.ticker, quantityText(position.quantity), unitPrice(position.average_cost), money(position.cost),
      unitPrice(position.quote?.price), money(position.value), money(position.pnl),
      position.quote?.market_date || '—', quoteTime(position.quote?.fetched_at),
-     complete && total ? (100 * position.value / total).toFixed(2) + '%' : '—']
+     invested > 0 ? (100 * Number(position.cost) / invested).toFixed(2) + '%' : '—',
+     complete && total > 0 ? (100 * position.value / total).toFixed(2) + '%' : '—']
       .forEach(value => row.append(node('td', value)));
     if (position.pnl != null) row.children[6].className = position.pnl >= 0 ? 'gain' : 'loss';
     if (position.quote) row.children[8].title = position.quote.source;

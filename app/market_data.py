@@ -41,16 +41,29 @@ def save_key(database, key):
         temporary.unlink(missing_ok=True)
 
 
+class RateLimitError(ValueError):
+    pass
+
+
 def fetch_quote(ticker, key):
     query = urlencode({"function": "GLOBAL_QUOTE", "symbol": ticker, "apikey": key})
     try:
         with urlopen("https://www.alphavantage.co/query?" + query, timeout=12) as response:
             payload = json.loads(response.read(100_000))
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+    except HTTPError as error:
+        if error.code == 429:
+            raise RateLimitError("Alpha Vantage alcanzó su límite de consultas") from None
+        raise ValueError("Alpha Vantage devolvió un error HTTP") from None
+    except (URLError, TimeoutError, OSError, ValueError):
         raise ValueError("No se pudo consultar Alpha Vantage") from None
+    if not isinstance(payload, dict):
+        raise ValueError("Respuesta del proveedor inválida")
+    message = str(payload.get("Information", "")) + " " + str(payload.get("Note", ""))
+    if any(term in message.lower() for term in ("rate limit", "requests per day", "call frequency", "too many requests")):
+        raise RateLimitError("Alpha Vantage alcanzó su límite de consultas")
     quote = payload.get("Global Quote", {})
     if not quote:
-        raise ValueError("Proveedor sin datos o límite de consultas alcanzado")
+        raise ValueError("Alpha Vantage no devolvió un precio para este ticker")
     if quote.get("01. symbol", "").upper() != ticker:
         raise ValueError("El símbolo devuelto no coincide")
     price = portfolio.positive(quote.get("05. price"), "Precio")
@@ -62,17 +75,28 @@ def fetch_quote(ticker, key):
             "fetched_at": db.timestamp(), "source": "Alpha Vantage"}
 
 
+def priority_order(tickers, quotes):
+    by_ticker = {quote["ticker"]: quote for quote in quotes}
+    def priority(ticker):
+        quote = by_ticker.get(ticker)
+        return (0, "", "", ticker) if not quote else (
+            1, quote["market_date"], quote["fetched_at"], ticker)
+    return sorted(set(tickers), key=priority)
+
+
 def refresh(database, tickers, progress=None):
     key = read_key(database)
     if not key:
         raise ValueError("Configura primero la clave de Alpha Vantage")
+    with db.connect(database) as connection:
+        ordered = priority_order(tickers, db.online_quotes(connection))
     successes, errors = [], []
-    for ticker in sorted(set(tickers)):
+    for ticker in ordered:
         try:
             successes.append(fetch_quote(ticker, key))
         except ValueError as error:
             errors.append({"ticker": ticker, "error": str(error)})
-            if "límite" in str(error):
+            if isinstance(error, RateLimitError):
                 if progress:
                     progress(len(successes) + len(errors))
                 break

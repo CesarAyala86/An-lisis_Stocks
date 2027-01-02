@@ -43,6 +43,34 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual(quote["price"], "123.45")
         self.assertEqual(quote["market_date"], "2026-01-02")
 
+    def test_missing_then_oldest_quotes_are_requested_first(self):
+        quotes = [
+            dict(ticker="AAA", market_date="2026-12-31", fetched_at="2027-01-01T10:00:00+00:00"),
+            dict(ticker="BBB", market_date="2026-12-30", fetched_at="2027-01-01T11:00:00+00:00")
+        ]
+        self.assertEqual(market_data.priority_order(["AAA", "BBB", "CCC", "CCC"], quotes),
+                         ["CCC", "BBB", "AAA"])
+
+    def test_missing_symbol_does_not_block_remaining_tickers(self):
+        market_data.save_key(self.database, "TESTKEY123")
+        def lookup(ticker, key):
+            if ticker == "AAA":
+                raise ValueError("Sin precio")
+            return dict(ticker=ticker, price="10", market_date="2026-12-31",
+                        fetched_at=db.timestamp(), source="Alpha Vantage")
+        with patch.object(market_data, "fetch_quote", side_effect=lookup) as fetch:
+            result = market_data.refresh(self.database, ["AAA", "BBB"])
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(result["updated"], 1)
+        self.assertEqual(result["errors"][0]["ticker"], "AAA")
+
+    def test_rate_limit_stops_requests(self):
+        market_data.save_key(self.database, "TESTKEY123")
+        with patch.object(market_data, "fetch_quote", side_effect=market_data.RateLimitError("Límite")) as fetch:
+            result = market_data.refresh(self.database, ["AAA", "BBB"])
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(result["updated"], 0)
+
     def test_refresh_jobs_do_not_start_duplicate_requests(self):
         import threading
         import time
